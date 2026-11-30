@@ -6,21 +6,21 @@ crash-loop once the driver starts.
 
 Every rule below is one of upstream's startup refusals in
 KubernetesComputeConfig::validate_workspace_mode (openshell-driver-kubernetes
-src/config.rs, v0.1.9), so a value upstream would refuse fails `helm template`
+src/config.rs, v0.1.10), so a value upstream would refuse fails `helm template`
 instead of crash-looping the pod:
-  managed   config.rs:929   gateway id is a DNS-1123 label
-            config.rs:939   "openshell-<id>-" plus a 19-character workspace
+  managed   config.rs:949   gateway id is a DNS-1123 label
+            config.rs:959   "openshell-<id>-" plus a 19-character workspace
                             name fits 63 characters, so the id is at most 33
-            config.rs:950   managed SSH ingress needs a gateway namespace
+            config.rs:970   managed SSH ingress needs a gateway namespace
                             and a gateway pod selector (checked on the
                             effective values, openshell-driver-kyma.
                             managedSshIngress: with the in-pod gateway both
                             default to its own pod)
-  operator  config.rs:965   exactly one of the namespace label or file...
-            config.rs:971   ...not both
+  operator  config.rs:985   exactly one of the namespace label or file...
+            config.rs:991   ...not both
 Not mirrored because no chart value can reach them: an empty gateway id
-(config.rs:926, the id defaults to the release fullname) and an empty operator
-label or file (config.rs:977-985, an empty value is simply not passed).
+(config.rs:946, the id defaults to the release fullname) and an empty operator
+label or file (config.rs:997-1006, an empty value is simply not passed).
 
 Also mirrored, from upstream v0.1.9:
   OTLP exports openshell-core sandbox_env.rs SupervisorOtlpArgs: each protocol
@@ -85,6 +85,22 @@ deployment.yaml. */}}
 {{- $value := ternary "" (toString $raw) (kindIs "invalid" $raw) -}}
 {{- if and $value (or (not (regexMatch `^[0-9]+$` $value)) (lt (int64 $value) 1) (gt (int64 $value) 86400)) -}}
 {{- fail (printf "driver.%s must be empty or a whole number of seconds from 1 to 86400 (upstream's driver range), got %q." $key $value) -}}
+{{- end -}}
+{{- end -}}
+{{- /* Upstream v0.1.10's PolicyDnsIpv6Egress values and its NAT64 prefix rules
+(openshell-core config.rs SupervisorIpv6EgressConfig::validate: RFC 6052 lengths). The
+driver splits OPENSHELL_NAT64_PREFIXES on commas. */ -}}
+{{- $egress := toString (.Values.driver.policyDnsIpv6Egress | default "") -}}
+{{- if not (has $egress (list "" "auto" "enabled" "disabled")) -}}
+{{- fail (printf "driver.policyDnsIpv6Egress must be empty, auto, enabled or disabled, got %q." $egress) -}}
+{{- end -}}
+{{- $nat64 := .Values.driver.nat64Prefixes | default list -}}
+{{- if not (kindIs "slice" $nat64) -}}
+{{- fail (printf "driver.nat64Prefixes must be a list of IPv6 CIDRs, got the %s %q." (kindOf $nat64) (toString $nat64)) -}}
+{{- end -}}
+{{- range $prefix := $nat64 -}}
+{{- if not (regexMatch `^[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*/(32|40|48|56|64|96)$` (toString $prefix)) -}}
+{{- fail (printf "driver.nat64Prefixes entries must be IPv6 CIDRs with an RFC 6052 length (/32, /40, /48, /56, /64 or /96), got %q." (toString $prefix)) -}}
 {{- end -}}
 {{- end -}}
 {{- if ne (empty .Values.driver.otlpCertFile) (empty .Values.driver.otlpKeyFile) -}}

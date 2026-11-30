@@ -151,6 +151,14 @@ scripts/check-chart-render.sh fails CI when an upstream option is missing here.
 - name: OPENSHELL_UPSTREAM_PROXY_CA_BUNDLE
   value: {{ printf "/etc/openshell-upstream-proxy/%s" $d.upstreamProxy.caBundleConfigMap.key | quote }}
 {{- end }}
+{{- with $d.policyDnsIpv6Egress }}
+- name: OPENSHELL_POLICY_DNS_IPV6_EGRESS
+  value: {{ . | quote }}
+{{- end }}
+{{- with $d.nat64Prefixes }}
+- name: OPENSHELL_NAT64_PREFIXES
+  value: {{ join "," . | quote }}
+{{- end }}
 {{- if $d.enableUserNamespaces }}
 - name: OPENSHELL_ENABLE_USER_NAMESPACES
   value: "true"
@@ -215,7 +223,7 @@ Unset (nil or "") gives an empty string, so the variable is omitted and upstream
 resolves the identity itself. A set value must be a whole number in
 [1, 4294967294], upstream's range (openshell-policy MIN_SANDBOX_UID and
 MAX_SANDBOX_UID, checked by validate_sandbox_identity_config in
-openshell-driver-kubernetes src/config.rs:784); anything else fails the render
+openshell-driver-kubernetes src/config.rs:857); anything else fails the render
 naming the key. So 0 is refused instead of silently dropped, and a fraction
 instead of truncated. Digit strings are accepted, other strings are not.
 

@@ -475,6 +475,33 @@ try bad-r1-budget-text 'driver.runtimeBootstrapGraceSeconds must be empty or a w
 	--set-string driver.runtimeBootstrapGraceSeconds=5m
 try good-q9-scheduling '' t --set priorityClassName=openshell-critical \
 	--set-json 'topologySpreadConstraints=[{"maxSkew":1,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"ScheduleAnyway"}]'
+# 22. Upstream v0.1.10: gateway.listenAddress, enable_gateway_service_routing (off for
+# Kubernetes unless serviceHosts publishes the URLs), the supervisor IPv6 egress options,
+# and spiffe_broker (shared-supervisor topology only) refused.
+try good-s1-listen-ipv6 '' t --set gateway.listenAddress=::
+try bad-s1-listen-bracketed 'gateway.listenAddress must be an IPv4 or IPv6 address' t --set 'gateway.listenAddress=[::]'
+try bad-s1-listen-host 'gateway.listenAddress must be an IPv4 or IPv6 address' t --set gateway.listenAddress=localhost
+try good-s1-routing-hosts '' t "${ING8[@]}"
+try good-s1-routing-on '' t --set gateway.enableGatewayServiceRouting=true
+try good-s1-routing-toml '' t --set-json 'gatewayConfig={"openshell.gateway":{"enable_gateway_service_routing":true}}'
+try bad-s1-routing-string 'gateway.enableGatewayServiceRouting must be empty, true or false' t \
+	--set-string gateway.enableGatewayServiceRouting=yes
+try bad-s1-routing-off-hosts 'gatewayIngress.serviceHosts.enabled publishes `openshell service expose` URLs' t \
+	"${ING8[@]}" --set gateway.enableGatewayServiceRouting=false
+try bad-s1-routing-toml-off-hosts 'gatewayIngress.serviceHosts.enabled publishes `openshell service expose` URLs' t \
+	"${ING8[@]}" --set-json 'gatewayConfig={"openshell.gateway":{"enable_gateway_service_routing":false}}'
+try good-s1-ipv6-egress '' t --set driver.policyDnsIpv6Egress=disabled \
+	--set-json 'driver.nat64Prefixes=["64:ff9b:1::/96","2001:db8::/32"]'
+try bad-s1-egress-mode 'driver.policyDnsIpv6Egress must be empty, auto, enabled or disabled' t \
+	--set driver.policyDnsIpv6Egress=on
+try bad-s1-nat64-length 'driver.nat64Prefixes entries must be IPv6 CIDRs with an RFC 6052 length' t \
+	--set-json 'driver.nat64Prefixes=["64:ff9b:1::/100"]'
+try bad-s1-nat64-ipv4 'driver.nat64Prefixes entries must be IPv6 CIDRs with an RFC 6052 length' t \
+	--set-json 'driver.nat64Prefixes=["10.0.0.0/8"]'
+try bad-s1-nat64-string 'driver.nat64Prefixes must be a list of IPv6 CIDRs' t \
+	--set driver.nat64Prefixes=64:ff9b:1::/96
+try bad-s1-spiffe-broker 'gatewayConfig must not set openshell.gateway.spiffe_broker' t \
+	--set-json 'gatewayConfig={"openshell.gateway.spiffe_broker":{"endpoint":"https://spire.example"}}'
 
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
@@ -570,7 +597,9 @@ GOLDEN_DEFAULT = {
     "openshell.gateway": {
         "log_level": "info", "name": "t-openshell-driver-kyma",
         "policy_validation_failure_mode": "fail_closed",
-        "enable_loopback_service_http": True, "enable_websocket_tunnel": False},
+        "enable_loopback_service_http": True, "enable_websocket_tunnel": False,
+        # Upstream v0.1.10's chart turns gateway service routing off for Kubernetes.
+        "enable_gateway_service_routing": False},
     "openshell.gateway.auth": {"allow_unauthenticated_users": True},
     "openshell.gateway.credential_storage": {
         "key_encryption_key_env": "OPENSHELL_GATEWAY_CREDENTIAL_KEY_ENCRYPTION_KEY"},
@@ -1369,6 +1398,29 @@ if (env.get("OPENSHELL_RUNTIME_BOOTSTRAP_GRACE_SECONDS", {}).get("value"),
 env = env_of(driver_container("good-p1-defaults"))
 if "OPENSHELL_RUNTIME_BOOTSTRAP_GRACE_SECONDS" in env or "OPENSHELL_ATTACH_REQUEST_TIMEOUT_SECONDS" in env:
     failures.append("good-p1-defaults: startup budgets rendered by default")
+
+# 22. The listener IP reaches --bind-address; service routing follows serviceHosts unless
+# set; the IPv6 egress options reach the driver env only when set.
+def bind_address(case):
+    args = gateway_container(case).get("args", [])
+    return args[args.index("--bind-address") + 1] if "--bind-address" in args else None
+for case, want in (("good-p1-defaults", "0.0.0.0"), ("good-s1-listen-ipv6", "::")):
+    if bind_address(case) != want:
+        failures.append(f"{case}: --bind-address is {bind_address(case)!r}, want {want!r}")
+def routing(case):
+    return flatten(gateway_toml(case)).get("openshell.gateway", {}).get("enable_gateway_service_routing")
+for case, want in (("good-p1-defaults", False), ("good-s1-routing-hosts", True),
+                   ("good-s1-routing-on", True), ("good-s1-routing-toml", True)):
+    if routing(case) is not want:
+        failures.append(f"{case}: enable_gateway_service_routing is {routing(case)!r}, want {want!r}")
+env = env_of(driver_container("good-s1-ipv6-egress"))
+if (env.get("OPENSHELL_POLICY_DNS_IPV6_EGRESS", {}).get("value"),
+        env.get("OPENSHELL_NAT64_PREFIXES", {}).get("value")) != ("disabled", "64:ff9b:1::/96,2001:db8::/32"):
+    failures.append(f"good-s1-ipv6-egress: driver env is {env.get('OPENSHELL_POLICY_DNS_IPV6_EGRESS')}, "
+                    f"{env.get('OPENSHELL_NAT64_PREFIXES')}")
+env = env_of(driver_container("good-p1-defaults"))
+if "OPENSHELL_POLICY_DNS_IPV6_EGRESS" in env or "OPENSHELL_NAT64_PREFIXES" in env:
+    failures.append("good-p1-defaults: IPv6 egress options rendered by default")
 
 if failures:
     print("CHART_PARITY_FAIL:")

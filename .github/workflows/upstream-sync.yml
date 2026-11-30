@@ -137,7 +137,7 @@ jobs:
           # always "stale" and would false-positive every single run.
           cur_gw=$(grep -oE 'tag: "sha256:[0-9a-f]{64}"' deploy/helm/openshell-driver-kyma/values.yaml | grep -oE 'sha256:[0-9a-f]{64}')
           cur_sup=$(grep -oE 'supervisor@sha256:[0-9a-f]{64}' deploy/helm/openshell-driver-kyma/values.yaml | grep -oE 'sha256:[0-9a-f]{64}')
-          cur_rt=$(grep -oE 'sandboxRuntimeImage: ghcr.io/nvidia/openshell/sandbox@sha256:[0-9a-f]{64}' deploy/helm/openshell-driver-kyma/values.yaml | grep -oE 'sha256:[0-9a-f]{64}')
+          cur_rt=$(grep -oE 'sandboxRuntimeImage: [^@[:space:]]+/sandbox@sha256:[0-9a-f]{64}' deploy/helm/openshell-driver-kyma/values.yaml | grep -oE 'sha256:[0-9a-f]{64}')
           new_gw=${GATEWAY_IMAGE##*@}
           new_sup=${SUPERVISOR_IMAGE##*@}
           new_rt=${SANDBOX_RUNTIME_IMAGE##*@}
@@ -406,6 +406,10 @@ jobs:
                                                only the `sha256:...` after the `@`, because the
                                                detect job greps values.yaml for
                                                `tag: "sha256:..."`
+                 gateway.image.repository   -> ${{ env.GATEWAY_IMAGE }} without the `@sha256:...`
+               (the repository part of all three must be the one these references name;
+               upstream moved its registry before, from ghcr.io/nvidia/openshell to
+               quay.io/ai-openshell in v0.1.10).
                Update the surrounding comments so they do not contradict the values.
                scripts/check-image-digests.sh (a required check, and part of the gate after
                you) fails unless these three digests are the ones upstream published for
@@ -416,7 +420,7 @@ jobs:
                tag is ${{ env.PINNED_PROTO_REF }} (what Cargo.toml pinned before item 1); the new
                one is ${{ env.PROTO_TARGET_TAG }}. The network is available; read upstream's
                source with:
-                 git clone --filter=blob:none https://github.com/NVIDIA/OpenShell "$RUNNER_TEMP/upstream"
+                 git clone --filter=blob:none https://github.com/ai-openshell/openshell "$RUNNER_TEMP/upstream"
                  git -C "$RUNNER_TEMP/upstream" diff ${{ env.PINNED_PROTO_REF }} ${{ env.PROTO_TARGET_TAG }} -- \
                    deploy/helm/openshell/templates deploy/helm/openshell/values.yaml \
                    crates/openshell-driver-kubernetes/src/config.rs \

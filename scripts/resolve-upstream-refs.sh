@@ -40,15 +40,15 @@ fi
 # Container tags upstream publishes have no leading `v`.
 image_tag=${tag#v}
 
-gateway_image=$(resolve_image_digest ghcr.io/nvidia/openshell/gateway "$image_tag") \
+gateway_image=$(resolve_image_digest "${UPSTREAM_IMAGE_PREFIX}/gateway" "$image_tag") \
 	|| die "failed to resolve the gateway image digest for ${image_tag}"
 [[ -n $gateway_image ]] || die "gateway image digest resolved empty for ${image_tag}"
 
-supervisor_image=$(resolve_image_digest ghcr.io/nvidia/openshell/supervisor "$image_tag") \
+supervisor_image=$(resolve_image_digest "${UPSTREAM_IMAGE_PREFIX}/supervisor" "$image_tag") \
 	|| die "failed to resolve the supervisor image digest for ${image_tag}"
 [[ -n $supervisor_image ]] || die "supervisor image digest resolved empty for ${image_tag}"
 
-sandbox_runtime_image=$(resolve_image_digest ghcr.io/nvidia/openshell/sandbox "$image_tag") \
+sandbox_runtime_image=$(resolve_image_digest "${UPSTREAM_IMAGE_PREFIX}/sandbox" "$image_tag") \
 	|| die "failed to resolve the sandbox runtime image digest for ${image_tag}"
 [[ -n $sandbox_runtime_image ]] || die "sandbox runtime image digest resolved empty for ${image_tag}"
 

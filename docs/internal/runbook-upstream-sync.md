@@ -66,9 +66,10 @@ this step is never automated:
 helm -n openshell-system upgrade ods deploy/helm/openshell-driver-kyma \
   --reuse-values \
   --set image.tag=sha256:<new driver digest> \
+  --set gateway.image.repository=quay.io/ai-openshell/gateway \
   --set gateway.image.tag=sha256:<new gateway digest> \
-  --set driver.supervisorImage=ghcr.io/nvidia/openshell/supervisor@sha256:<new supervisor digest> \
-  --set driver.sandboxRuntimeImage=ghcr.io/nvidia/openshell/sandbox@sha256:<new runtime digest> \
+  --set driver.supervisorImage=quay.io/ai-openshell/supervisor@sha256:<new supervisor digest> \
+  --set driver.sandboxRuntimeImage=quay.io/ai-openshell/sandbox@sha256:<new runtime digest> \
   --set upstream.version=<new upstream tag>
 ```
 

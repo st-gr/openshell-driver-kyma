@@ -132,7 +132,7 @@ imagePullSecrets:
 gateway:
   enabled: true
   # The gateway, supervisor and sandbox-runtime images default to digests of
-  # the upstream OpenShell release named by `upstream.version` (v0.1.9). Leave
+  # the upstream OpenShell release named by `upstream.version` (v0.1.10). Leave
   # them alone unless you move that version too: they must match each other
   # and the driver.
 
@@ -558,7 +558,9 @@ openshell status
   `driver.supervisorRuntimeClassName` (empty), and
   `driver.runtimeBootstrapGraceSeconds` and
   `driver.sandboxAttachRequestTimeoutSeconds` (empty, upstream's defaults) for
-  slow isolation backends. The gateway's own startup windows
+  slow isolation backends, `gateway.listenAddress` (`0.0.0.0`; `::` on IPv6
+  clusters), and `driver.policyDnsIpv6Egress` and `driver.nat64Prefixes`
+  (empty) for the supervisor's IPv6 egress. The gateway's own startup windows
   (`provisioning_repair_window_seconds` and related) and mutation limits go in
   `gatewayConfig`.
 
@@ -572,7 +574,12 @@ gateway's relay, even one from inside the pod. An `APIRule` or
 termination` (verified live on Kyma; releases before 0.9.1 shipped such a
 route behind `driver.enableApirule`, now removed).
 
-Use upstream's path instead. The service must listen on `127.0.0.1`:
+Use upstream's path instead. It needs the gateway's service routing
+(`enable_gateway_service_routing`), which upstream's chart turns off for
+Kubernetes since v0.1.10. Here `gateway.enableGatewayServiceRouting` decides:
+`""` (default) turns it on exactly when `gatewayIngress.serviceHosts` publishes
+the URLs, and `true` turns it on for the port-forward setup below. The service
+must listen on `127.0.0.1`:
 
 ```bash
 openshell sandbox create --detach --name web --from python:3.12-slim \
