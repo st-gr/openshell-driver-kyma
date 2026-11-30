@@ -100,6 +100,7 @@ environment, so a table would do nothing), and the TLS paths the gateway takes a
     "openshell.drivers.kyma" "it is chart-owned (use driver.socket, driver.allowDriverConfig and driver.resourceAdmission instead)"
     "openshell.drivers.kubernetes" "this chart's driver is configured by environment (driver.* values)"
     "openshell.gateway.tls" "it is chart-owned (use gateway.tls.* instead)"
+    "openshell.gateway.spiffe_broker" "upstream's chart allows it only with supervisor_topology=gateway (a shared supervisor pool), which this chart does not run; use driver.providerSpiffeWorkloadApiSocket for per-sandbox SPIFFE identity"
     "openshell.supervisor.network" "upstream's gateway refuses additional_ca_bundle for a remote compute driver, and this chart's driver is one" -}}
 {{- range $name := keys $config | sortAlpha -}}
 {{- range $owned := keys $ownedTables | sortAlpha -}}
@@ -112,9 +113,9 @@ environment, so a table would do nothing), and the TLS paths the gateway takes a
 key would silently do nothing). database_url is refused by _toml.tpl in every table. */ -}}
 {{- $ownedKeys := dict
     "openshell.gateway" (dict
-      "bind_address" "gateway.grpcPort"
-      "health_bind_address" "gateway.healthPort"
-      "metrics_bind_address" "gateway.metricsPort"
+      "bind_address" "gateway.listenAddress and gateway.grpcPort"
+      "health_bind_address" "gateway.listenAddress and gateway.healthPort"
+      "metrics_bind_address" "gateway.listenAddress and gateway.metricsPort"
       "compute_driver" "driver.* values"
       "server_sans" "gateway.sandboxJwt.serverDnsNames")
     "openshell.gateway.oidc" (dict
@@ -144,6 +145,21 @@ key would silently do nothing). database_url is refused by _toml.tpl in every ta
 {{- include "openshell-driver-kyma.tomlDefault" (dict "config" $config "table" "openshell.gateway" "key" "name" "value" (include "openshell-driver-kyma.gatewayName" .)) -}}
 {{- include "openshell-driver-kyma.tomlDefault" (dict "config" $config "table" "openshell.gateway" "key" "policy_validation_failure_mode" "value" .Values.gateway.policyValidationFailureMode) -}}
 {{- include "openshell-driver-kyma.tomlDefault" (dict "config" $config "table" "openshell.gateway" "key" "enable_loopback_service_http" "value" .Values.gateway.enableLoopbackServiceHttp) -}}
+{{- /* Gateway-mediated sandbox service URLs (enable_gateway_service_routing). The
+gateway defaults it on; upstream v0.1.10's chart turns it off for Kubernetes unless
+asked. Here "" follows gatewayIngress.serviceHosts, the chart's way of publishing
+those URLs, so an install that publishes them keeps them; true or false decides. */ -}}
+{{- $published := include "openshell-driver-kyma.serviceHostsEnabled" . -}}
+{{- $routing := .Values.gateway.enableGatewayServiceRouting -}}
+{{- if or (kindIs "invalid" $routing) (eq (toString $routing) "") -}}
+{{- $routing = eq $published "true" -}}
+{{- else if not (kindIs "bool" $routing) -}}
+{{- fail (printf "gateway.enableGatewayServiceRouting must be empty, true or false, got the %s %q." (kindOf $routing) (toString $routing)) -}}
+{{- end -}}
+{{- include "openshell-driver-kyma.tomlDefault" (dict "config" $config "table" "openshell.gateway" "key" "enable_gateway_service_routing" "value" $routing) -}}
+{{- if and $published (eq (toString (get (get $config "openshell.gateway") "enable_gateway_service_routing")) "false") -}}
+{{- fail "gatewayIngress.serviceHosts.enabled publishes `openshell service expose` URLs, which need gateway service routing; do not set gateway.enableGatewayServiceRouting (or gatewayConfig's openshell.gateway enable_gateway_service_routing) to false." -}}
+{{- end -}}
 {{- with .Values.gateway.serviceHostnameFormat -}}
 {{- include "openshell-driver-kyma.tomlDefault" (dict "config" $config "table" "openshell.gateway" "key" "service_hostname_format" "value" .) -}}
 {{- end -}}

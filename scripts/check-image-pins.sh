@@ -125,10 +125,10 @@ check_digest_pin() {
 }
 
 gateway_pinned=$(sed -n 's/^[[:space:]]*tag:[[:space:]]*"\{0,1\}sha256:\([0-9a-f]\{64\}\)"\{0,1\}[[:space:]]*$/sha256:\1/p' "$VALUES" | tail -1)
-check_digest_pin "gateway" GATEWAY_TAG_STATUS ghcr.io/nvidia/openshell/gateway "$gateway_pinned"
+check_digest_pin "gateway" GATEWAY_TAG_STATUS "${UPSTREAM_IMAGE_PREFIX}/gateway" "$gateway_pinned"
 
-supervisor_pinned=$(sed -n 's|^[[:space:]]*supervisorImage:[[:space:]]*ghcr.io/nvidia/openshell/supervisor@||p' "$VALUES" | tail -1 | tr -d '[:space:]')
-check_digest_pin "supervisor" SUPERVISOR_STATUS ghcr.io/nvidia/openshell/supervisor "$supervisor_pinned"
+supervisor_pinned=$(sed -n "s|^[[:space:]]*supervisorImage:[[:space:]]*${UPSTREAM_IMAGE_PREFIX}/supervisor@||p" "$VALUES" | tail -1 | tr -d '[:space:]')
+check_digest_pin "supervisor" SUPERVISOR_STATUS "${UPSTREAM_IMAGE_PREFIX}/supervisor" "$supervisor_pinned"
 
 echo
 if (( stale )); then

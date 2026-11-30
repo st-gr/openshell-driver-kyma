@@ -144,12 +144,12 @@ image_tag=${latest#v}
 # die() on a missing image (expected -- that is the "not published yet"
 # case, not an error) only ends the subshell, never this script.
 gateway_state=missing
-if ( resolve_image_digest ghcr.io/nvidia/openshell/gateway "$image_tag" >/dev/null 2>&1 ); then
+if ( resolve_image_digest "${UPSTREAM_IMAGE_PREFIX}/gateway" "$image_tag" >/dev/null 2>&1 ); then
 	gateway_state=published
 fi
 
 supervisor_state=missing
-if ( resolve_image_digest ghcr.io/nvidia/openshell/supervisor "$image_tag" >/dev/null 2>&1 ); then
+if ( resolve_image_digest "${UPSTREAM_IMAGE_PREFIX}/supervisor" "$image_tag" >/dev/null 2>&1 ); then
 	supervisor_state=published
 fi
 
@@ -166,10 +166,10 @@ fi
 cli_ships_entrypoint() {
 	local version=$1
 	# Checks the RELEASE ASSET, not the PyPI wheel. The wheel will never carry
-	# the binary again: NVIDIA/OpenShell#2321 removed it deliberately and added
+	# the binary again: upstream PR #2321 removed it deliberately and added
 	# a test asserting it cannot come back. Asking the wheel would hold a pin
 	# forever on a question whose answer is permanently "no".
-	local url="https://github.com/NVIDIA/OpenShell/releases/download/v${version}/openshell-x86_64-unknown-linux-musl.tar.gz"
+	local url="${UPSTREAM_REPO_DEFAULT}/releases/download/v${version}/openshell-x86_64-unknown-linux-musl.tar.gz"
 	local code
 	code=$(curl -fsSL -o /dev/null -w '%{http_code}' --max-time 30 -I "$url" 2>/dev/null) || return 2
 	case $code in

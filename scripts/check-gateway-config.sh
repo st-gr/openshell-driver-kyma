@@ -200,6 +200,10 @@ check_args rbac-roles \
   --set gateway.oidc.adminRole=osh-admin \
   --set gateway.oidc.userRole=osh-user
 # gateway.metrics.enabled=false (upstream v0.1.9): no --metrics-port at all.
+# gateway.listenAddress (upstream v0.1.10): an IPv6 listener IP parses as --bind-address.
+check_args listen-ipv6 --set gateway.listenAddress=::
+grep -qx -- '::' "$WORK/args.txt" \
+  || { echo "ERROR: the listen-ipv6 render does not pass :: as --bind-address" >&2; exit 1; }
 check_args metrics-off --set gateway.metrics.enabled=false
 grep -qx -- '--metrics-port' "$WORK/args.txt" \
   && { echo "ERROR: the metrics-off render still passes --metrics-port" >&2; exit 1; }
@@ -316,10 +320,14 @@ open(sys.argv[2], "w").write(doc["data"]["gateway.toml"])
 PY
 grep -q '^ *image_preparation_timeout_seconds = 300$' "$WORK/gateway-passthrough.toml" \
   || { echo "ERROR: the gatewayConfig render has no image_preparation_timeout_seconds; nothing to test" >&2; exit 1; }
+grep -q '^\[openshell.gateway.audit\]' "$WORK/gateway-passthrough.toml" \
+  || { echo "ERROR: the gatewayConfig render has no [openshell.gateway.audit] table; nothing to test" >&2; exit 1; }
 check_config gateway-config-passthrough "$WORK/gateway-passthrough.toml"
 # The gateway's OTLP trace export (gateway.otlp).
+# With upstream v0.1.10's metrics export ([openshell.gateway.otlp.metrics], via gatewayConfig).
 render templates/gateway-config.yaml --set gateway.otlp.endpoint=http://otel.example.org:4318 \
-  --set gateway.otlp.serviceName=osh-gw > "$WORK/rendered-otlp.yaml"
+  --set gateway.otlp.serviceName=osh-gw \
+  --set-json 'gatewayConfig={"openshell.gateway.otlp.metrics":{"enabled":true}}' > "$WORK/rendered-otlp.yaml"
 python3 - "$WORK/rendered-otlp.yaml" "$WORK/gateway-otlp.toml" <<'PY'
 import sys, yaml
 doc = yaml.safe_load(open(sys.argv[1]))
@@ -327,6 +335,8 @@ open(sys.argv[2], "w").write(doc["data"]["gateway.toml"])
 PY
 grep -q '^\[openshell.gateway.otlp\]' "$WORK/gateway-otlp.toml" \
   || { echo "ERROR: the OTLP render has no [openshell.gateway.otlp] table; nothing to test" >&2; exit 1; }
+grep -q '^\[openshell.gateway.otlp.metrics\]' "$WORK/gateway-otlp.toml" \
+  || { echo "ERROR: the OTLP render has no [openshell.gateway.otlp.metrics] table; nothing to test" >&2; exit 1; }
 check_config otlp "$WORK/gateway-otlp.toml"
 # mTLS-only authentication: a client CA without OIDC (allow_unauthenticated_users = false).
 render templates/gateway-config.yaml --set gateway.tls.enabled=true \

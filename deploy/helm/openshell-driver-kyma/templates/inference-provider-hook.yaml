@@ -193,7 +193,7 @@ spec:
                   ;;
               esac
               cli_asset="openshell-${cli_arch}-unknown-linux-musl.tar.gz"
-              cli_base="https://github.com/NVIDIA/OpenShell/releases/download/${CLI_VERSION}"
+              cli_base="https://github.com/ai-openshell/openshell/releases/download/${CLI_VERSION}"
               curl -fsSL -o "/tmp/${cli_asset}" "${cli_base}/${cli_asset}"
               curl -fsSL -o /tmp/openshell-checksums-sha256.txt "${cli_base}/openshell-checksums-sha256.txt"
               cli_sum=$(awk -v asset="${cli_asset}" '$2 == asset { print $1 }' /tmp/openshell-checksums-sha256.txt)

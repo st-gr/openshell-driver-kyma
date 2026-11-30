@@ -166,7 +166,7 @@ spec:
             - "sqlite:///var/lib/openshell/openshell.db"
             {{- end }}
             - --bind-address
-            - "0.0.0.0"
+            - {{ .Values.gateway.listenAddress | default "0.0.0.0" | toString | quote }}
             - --port
             - {{ .Values.gateway.grpcPort | quote }}
             - --health-port

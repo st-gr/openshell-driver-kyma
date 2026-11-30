@@ -44,6 +44,12 @@ metrics distinct from both while its listener is on. */ -}}
 {{- if eq $ports.grpcPort $ports.healthPort -}}
 {{- fail "gateway.grpcPort and gateway.healthPort must be different." -}}
 {{- end -}}
+{{- /* The gateway parses --bind-address as an IP address and exits on anything else;
+refuse what cannot be one rather than ship a crash-looping pod. */ -}}
+{{- $listenAddress := toString (.Values.gateway.listenAddress | default "0.0.0.0") -}}
+{{- if not (or (regexMatch `^[0-9]{1,3}(\.[0-9]{1,3}){3}$` $listenAddress) (regexMatch `^[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*$` $listenAddress)) -}}
+{{- fail (printf "gateway.listenAddress must be an IPv4 or IPv6 address without brackets or port, such as 0.0.0.0 or ::, got %q." $listenAddress) -}}
+{{- end -}}
 {{- if and $metricsEnabled (or (eq $ports.metricsPort $ports.grpcPort) (eq $ports.metricsPort $ports.healthPort)) -}}
 {{- fail "gateway.metricsPort must differ from gateway.grpcPort and gateway.healthPort while gateway.metrics.enabled is true." -}}
 {{- end -}}

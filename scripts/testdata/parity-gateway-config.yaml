@@ -5,3 +5,9 @@ gatewayConfig:
     policy_validation_failure_mode: retain_last_valid
     ssh_session_ttl_secs: 600
     image_preparation_timeout_seconds: 300
+    # Upstream v0.1.10, TOML-only: workspace secrets.
+    enable_workspace_secrets: true
+  # Upstream v0.1.10, TOML-only: the details gateway audit records capture.
+  openshell.gateway.audit:
+    capture_setting_values: true
+    capture_exec_command: true

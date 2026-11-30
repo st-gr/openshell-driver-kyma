@@ -227,7 +227,7 @@ log "installing the openshell CLI ${CLI_VERSION} from the release tarball"
 CLI_DIR="$(mktemp -d)"
 CLI_TARBALL="openshell-x86_64-unknown-linux-musl.tar.gz"
 curl -fsSL --retry 3 --retry-delay 2 \
-	"https://github.com/NVIDIA/OpenShell/releases/download/v${CLI_VERSION}/${CLI_TARBALL}" \
+	"https://github.com/ai-openshell/openshell/releases/download/v${CLI_VERSION}/${CLI_TARBALL}" \
 	-o "${CLI_DIR}/cli.tar.gz" \
 	|| fail "could not download the openshell CLI ${CLI_VERSION} (${CLI_TARBALL})"
 tar xzf "${CLI_DIR}/cli.tar.gz" -C "$CLI_DIR" || fail "could not unpack the openshell CLI tarball"
