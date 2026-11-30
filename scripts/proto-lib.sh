@@ -4,7 +4,11 @@
 
 set -euo pipefail
 
-UPSTREAM_REPO_DEFAULT="https://github.com/NVIDIA/OpenShell"
+UPSTREAM_REPO_DEFAULT="https://github.com/ai-openshell/openshell"
+# Where upstream publishes its container images: <prefix>/gateway, /supervisor
+# and /sandbox. Since v0.1.10 that is Quay; v0.1.9 and older are on
+# ghcr.io/nvidia/openshell only.
+UPSTREAM_IMAGE_PREFIX="quay.io/ai-openshell"
 
 die() {
 	printf 'error: %s\n' "$*" >&2
@@ -31,23 +35,37 @@ latest_upstream_tag() {
 # Pinning by digest is not cosmetic: a tag is mutable, so testing `:latest`
 # would neither be reproducible across re-runs nor safe to write into
 # values.yaml.
+#
+# Works for any registry that follows the OCI distribution token flow (ghcr.io,
+# quay.io): the manifest is requested anonymously first, and on a 401 the
+# realm and service of the WWW-Authenticate challenge yield an anonymous pull
+# token for a second request.
 resolve_image_digest() {
-	local repo=$1 tag=$2 token digest
-	local path=${repo#ghcr.io/}
+	local repo=$1 tag=$2 token="" digest headers challenge realm service
+	local host=${repo%%/*} path=${repo#*/}
+	local url="https://${host}/v2/${path}/manifests/${tag}"
+	local accept=(
+		-H "Accept: application/vnd.oci.image.index.v1+json"
+		-H "Accept: application/vnd.docker.distribution.manifest.list.v2+json"
+		-H "Accept: application/vnd.oci.image.manifest.v1+json"
+		-H "Accept: application/vnd.docker.distribution.manifest.v2+json"
+	)
 
-	token=$(curl -fsSL "https://ghcr.io/token?scope=repository:${path}:pull&service=ghcr.io" |
-		sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
-	[[ -n $token ]] || die "could not obtain a pull token for ${repo}"
+	headers=$(curl -sSL -o /dev/null -D - "${accept[@]}" "$url" | tr -d '\r') ||
+		die "could not reach ${host} for ${repo}:${tag}"
+	if grep -qE '^HTTP/[0-9.]+ 401' <<<"$headers"; then
+		challenge=$(sed -n 's/^[Ww][Ww][Ww]-[Aa]uthenticate:[[:space:]]*[Bb]earer[[:space:]]*//p' <<<"$headers" | tail -1)
+		realm=$(sed -n 's/.*realm="\([^"]*\)".*/\1/p' <<<"$challenge")
+		service=$(sed -n 's/.*service="\([^"]*\)".*/\1/p' <<<"$challenge")
+		[[ -n $realm ]] || die "could not read the token realm for ${repo} from '${challenge}'"
+		token=$(curl -fsSL "${realm}?scope=repository:${path}:pull&service=${service}" |
+			sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+		[[ -n $token ]] || die "could not obtain a pull token for ${repo}"
+		headers=$(curl -sSL -o /dev/null -D - -H "Authorization: Bearer ${token}" "${accept[@]}" "$url" |
+			tr -d '\r') || die "could not reach ${host} for ${repo}:${tag}"
+	fi
 
-	digest=$(curl -fsSL -o /dev/null -D - \
-		-H "Authorization: Bearer ${token}" \
-		-H "Accept: application/vnd.oci.image.index.v1+json" \
-		-H "Accept: application/vnd.docker.distribution.manifest.list.v2+json" \
-		-H "Accept: application/vnd.oci.image.manifest.v1+json" \
-		-H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
-		"https://ghcr.io/v2/${path}/manifests/${tag}" |
-		tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest:[[:space:]]*//p' | tail -1)
-
+	digest=$(sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest:[[:space:]]*//p' <<<"$headers" | tail -1)
 	[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "could not resolve ${repo}:${tag} to a digest (got '${digest}')"
 	printf '%s@%s\n' "$repo" "$digest"
 }

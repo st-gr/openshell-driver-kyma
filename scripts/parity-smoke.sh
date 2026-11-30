@@ -268,10 +268,10 @@ assert_vault() {
 	tarball=openshell-x86_64-unknown-linux-musl.tar.gz
 	log "installing the openshell CLI ${cli_version}"
 	curl -fsSL --retry 3 --retry-delay 2 -o "${cli_dir}/${tarball}" \
-		"https://github.com/NVIDIA/OpenShell/releases/download/${cli_version}/${tarball}" \
+		"https://github.com/ai-openshell/openshell/releases/download/${cli_version}/${tarball}" \
 		|| fail "could not download the openshell CLI"
 	sums=$(curl -fsSL --retry 3 --retry-delay 2 \
-		"https://github.com/NVIDIA/OpenShell/releases/download/${cli_version}/openshell-checksums-sha256.txt") \
+		"https://github.com/ai-openshell/openshell/releases/download/${cli_version}/openshell-checksums-sha256.txt") \
 		|| fail "could not download the CLI checksums"
 	(cd "$cli_dir" && grep -E "[[:space:]]\*?${tarball}\$" <<<"$sums" | sed 's/\*//' | sha256sum -c - >/dev/null) \
 		|| fail "the CLI tarball does not match ${cli_version}'s checksum file"

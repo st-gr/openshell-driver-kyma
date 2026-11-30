@@ -82,8 +82,14 @@ imagePullSecrets: []
 # never reaches Ready.
 gateway:
   enabled: true
-  # The gateway image defaults to a digest of upstream v0.1.8 (values.yaml).
+  # The gateway image defaults to a digest of upstream v0.1.10 (values.yaml).
   # Leave `image` unset unless you are moving `upstream.version` too.
+
+  # `openshell service expose` through a port-forward, as getting-started.md
+  # shows. Upstream's chart turns gateway service routing off for Kubernetes;
+  # remove this line to follow it (gatewayIngress.serviceHosts turns it on by
+  # itself).
+  enableGatewayServiceRouting: true
 
   # OIDC for client auth (the openshell CLI authenticates via OIDC).
   # Leave issuer empty for in-cluster-only deployments behind a service mesh.

@@ -9,10 +9,10 @@
 # images are pinned by digest. The smokes install exactly those pins, so a pin
 # that is not that release's would ship, and be tested as, a mixed set. This
 # resolves each image's tag for upstream.version (container tags have no
-# leading `v`) to a digest on ghcr.io and compares:
-#   gateway.image.repository + gateway.image.tag   ghcr.io/nvidia/openshell/gateway
-#   driver.supervisorImage                         ghcr.io/nvidia/openshell/supervisor
-#   driver.sandboxRuntimeImage                     ghcr.io/nvidia/openshell/sandbox
+# leading `v`) to a digest under UPSTREAM_IMAGE_PREFIX (proto-lib.sh) and compares:
+#   gateway.image.repository + gateway.image.tag   <prefix>/gateway
+#   driver.supervisorImage                         <prefix>/supervisor
+#   driver.sandboxRuntimeImage                     <prefix>/sandbox
 #
 # Exit 0 when all three match, 1 on a mismatch (each printed with the digest
 # upstream publishes), 2 when the check could not run (values unreadable, or a
@@ -32,17 +32,18 @@ image_tag=${version#v}
 
 # name, values key, the reference values.yaml pins, and the repository upstream
 # publishes it at, one image per line.
-pins=$(python3 - "$VALUES" <<'PY'
+pins=$(python3 - "$VALUES" "$UPSTREAM_IMAGE_PREFIX" <<'PY'
 import sys, yaml
 values = yaml.safe_load(open(sys.argv[1])) or {}
+prefix = sys.argv[2]
 gateway, driver = values.get("gateway", {}).get("image", {}), values.get("driver", {})
 tag = str(gateway.get("tag") or "")
 gateway_ref = f"{gateway.get('repository')}{'@' if tag.startswith('sha256:') else ':'}{tag}"
 for name, key, ref, repo in (
-        ("gateway", "gateway.image", gateway_ref, "ghcr.io/nvidia/openshell/gateway"),
-        ("supervisor", "driver.supervisorImage", driver.get("supervisorImage"), "ghcr.io/nvidia/openshell/supervisor"),
+        ("gateway", "gateway.image", gateway_ref, f"{prefix}/gateway"),
+        ("supervisor", "driver.supervisorImage", driver.get("supervisorImage"), f"{prefix}/supervisor"),
         ("sandbox runtime", "driver.sandboxRuntimeImage", driver.get("sandboxRuntimeImage"),
-         "ghcr.io/nvidia/openshell/sandbox")):
+         f"{prefix}/sandbox")):
     print(f"{name}\t{key}\t{ref}\t{repo}")
 PY
 ) || { echo "error: could not read the image pins from ${VALUES}" >&2; exit 2; }

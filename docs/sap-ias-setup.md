@@ -240,7 +240,7 @@ by digits. To look it up:
 
 An admin runs the command from the message with that id. Workspace roles cannot
 follow an IdP group: upstream closed that request
-([NVIDIA/OpenShell#4286](https://github.com/NVIDIA/OpenShell/issues/4286)) as
+([ai-openshell/openshell#4286](https://github.com/ai-openshell/openshell/issues/4286)) as
 not planned.
 
 What the three cases look like:

@@ -83,9 +83,9 @@ upstream-args-check:
 .PHONY: upstream-bump
 upstream-bump:
 	@test -n "$(TAG)" || { echo "usage: make upstream-bump TAG=vX.Y.Z" >&2; exit 2; }
-	sed -i.bak -E 's#^(openshell-[a-z-]+ = \{ git = "https://github.com/NVIDIA/OpenShell", tag = ")[^"]+(")#\1$(TAG)\2#' Cargo.toml
+	sed -i.bak -E 's#^(openshell-[a-z-]+ = \{ git = "https://github.com/ai-openshell/openshell", tag = ")[^"]+(")#\1$(TAG)\2#' Cargo.toml
 	rm -f Cargo.toml.bak
-	@test "$$(grep -E '^openshell-[a-z-]+ = \{ git = "https://github.com/NVIDIA/OpenShell", tag = "' Cargo.toml | grep -cF 'tag = "$(TAG)"')" = 3 \
+	@test "$$(grep -E '^openshell-[a-z-]+ = \{ git = "https://github.com/ai-openshell/openshell", tag = "' Cargo.toml | grep -cF 'tag = "$(TAG)"')" = 3 \
 		|| { echo "error: upstream-bump: Cargo.toml does not pin all three openshell-* dependencies to $(TAG) after the rewrite; check its formatting (git diff Cargo.toml)" >&2; exit 1; }
 	$(DOCKER_RUN) $(DEV_IMAGE) cargo update -p openshell-driver-kubernetes
 	@echo "note: check-upstream-args.sh also hashes the rest of upstream's main.rs. If it reports"

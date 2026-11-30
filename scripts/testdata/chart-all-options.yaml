@@ -27,6 +27,8 @@ driver:
   supervisorRuntimeClassName: example-supervisor-runtime
   runtimeBootstrapGraceSeconds: 900
   sandboxAttachRequestTimeoutSeconds: 600
+  policyDnsIpv6Egress: enabled
+  nat64Prefixes: ["64:ff9b:1::/96"]
   sandboxSshSocketPath: /run/example-ssh.sock
   bindAddress: 127.0.0.1:50062
   otlpEndpoint: https://collector.example:4317

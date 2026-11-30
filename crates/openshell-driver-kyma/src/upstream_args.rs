@@ -189,6 +189,15 @@ pub struct UpstreamArgs {
     #[arg(long, env = "OPENSHELL_UPSTREAM_PROXY_CA_BUNDLE")]
     pub proxy_ca_bundle: Option<String>,
 
+    /// AAAA handling for the supervisor's mediated policy DNS: `auto`,
+    /// `enabled` or `disabled`.
+    #[arg(long, env = "OPENSHELL_POLICY_DNS_IPV6_EGRESS")]
+    pub policy_dns_ipv6_egress: Option<openshell_core::PolicyDnsIpv6Egress>,
+
+    /// NAT64 prefixes (RFC 6052 CIDRs) of the cluster network.
+    #[arg(long, env = "OPENSHELL_NAT64_PREFIXES", value_delimiter = ',')]
+    pub nat64_prefixes: Vec<String>,
+
     #[arg(long, env = "OPENSHELL_ENABLE_USER_NAMESPACES")]
     pub enable_user_namespaces: bool,
 
@@ -280,6 +289,8 @@ pub fn compute_config(
         proxy_auth_allow_insecure: args.proxy_auth_allow_insecure.then_some(true),
         proxy_connect_by_hostname: args.proxy_connect_by_hostname.then_some(true),
         proxy_ca_bundle: args.proxy_ca_bundle,
+        policy_dns_ipv6_egress: args.policy_dns_ipv6_egress,
+        nat64_prefixes: args.nat64_prefixes,
         grpc_endpoint: args.grpc_endpoint.unwrap_or_default(),
         supervisor_otlp,
         supervisor_gateway_name: args.gateway_name.clone(),

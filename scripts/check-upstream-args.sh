@@ -56,7 +56,7 @@ trap 'rm -rf "$WORK"' EXIT
 if [[ -n ${UPSTREAM_MAIN_RS:-} ]]; then
 	cp "$UPSTREAM_MAIN_RS" "$WORK/upstream.rs"
 else
-	url="https://raw.githubusercontent.com/NVIDIA/OpenShell/${TAG}/crates/openshell-driver-kubernetes/src/main.rs"
+	url="https://raw.githubusercontent.com/ai-openshell/openshell/${TAG}/crates/openshell-driver-kubernetes/src/main.rs"
 	curl -fsSL --retry 3 "$url" -o "$WORK/upstream.rs" || { echo "could not fetch $url" >&2; exit 2; }
 fi
 : >"$WORK/sandbox_env.rs"
@@ -65,7 +65,7 @@ core_file() { # local-override destination path-in-openshell-core
 	if [[ -n $1 ]]; then
 		cp "$1" "$2"
 	else
-		url="https://raw.githubusercontent.com/NVIDIA/OpenShell/${TAG}/crates/openshell-core/src/$3"
+		url="https://raw.githubusercontent.com/ai-openshell/openshell/${TAG}/crates/openshell-core/src/$3"
 		curl -fsSL --retry 3 "$url" -o "$2" || { echo "could not fetch $url" >&2; exit 2; }
 	fi
 }
@@ -178,7 +178,7 @@ if digest != recorded_hash:
     drift = True
     print(f"UPSTREAM_MAIN_DRIFT: upstream {tag}'s main.rs outside the two regions above differs from "
           f"what was reviewed at {recorded_tag} ({recorded_path})")
-    url = (f"https://raw.githubusercontent.com/NVIDIA/OpenShell/{recorded_tag}"
+    url = (f"https://raw.githubusercontent.com/ai-openshell/openshell/{recorded_tag}"
            "/crates/openshell-driver-kubernetes/src/main.rs")
     fetched = subprocess.run(["curl", "-fsSL", "--retry", "3", url], capture_output=True, text=True)
     if fetched.returncode == 0:

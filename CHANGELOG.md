@@ -6,6 +6,88 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-11-30
+
+### Changed
+
+- **Upstream OpenShell v0.1.9 → v0.1.10**: crates, chart `upstream.version`, and the
+  gateway, supervisor and sandbox-runtime digests. Synced by hand: the weekly sync run
+  of 2026-11-30 failed in its first step, because upstream no longer publishes images
+  to `ghcr.io/nvidia/openshell`.
+  - **Upstream moved.** The repository is now
+    [ai-openshell/openshell](https://github.com/ai-openshell/openshell) (GitHub
+    redirects the old `NVIDIA/OpenShell` URLs), and since v0.1.10 its images are on
+    `quay.io/ai-openshell/{gateway,supervisor,sandbox}`. The chart pins those
+    digests, the crates come from the new URL, and the provider hook, smokes and
+    install docs download the CLI from there.
+  - **`kube` 5.0.0 and `k8s-openapi` 0.29 (`v1_33`)**, upstream's versions, so the
+    driver still links one Kubernetes client stack with upstream's driver.
+  - The driver mirrors upstream's two new options, `--policy-dns-ipv6-egress` and
+    `--nat64-prefixes`.
+- **The upstream-sync tooling follows the move.** `scripts/proto-lib.sh` names the
+  image registry once (`UPSTREAM_IMAGE_PREFIX`) and resolves digests on any OCI
+  registry (anonymous request, then the token realm its challenge names), so
+  `resolve-upstream-refs.sh`, `check-image-digests.sh`, `check-image-pins.sh` and
+  `check-pin-status.sh` work on Quay. The weekly workflow's sandbox-runtime digest
+  compare no longer assumes a registry, and its prompt asks for the gateway
+  repository along with the digest.
+- `scripts/check-gateway-config.sh` feeds upstream v0.1.10's new gateway tables to the
+  pinned gateway: `[openshell.gateway.audit]`, `enable_workspace_secrets`,
+  `[openshell.gateway.otlp.metrics]`, and an IPv6 `--bind-address`.
+- The `config.rs` line references in `_workspace-guards.tpl` and `_driver-env.tpl`
+  point at v0.1.10 (the previous ones were five lines off).
+
+### Added
+
+- **Upstream chart parity for v0.1.10:**
+  - `gateway.listenAddress` (default `0.0.0.0`; `::` on IPv6 clusters): the IP the
+    gateway's gRPC, health and metrics listeners bind. Anything that is not an IP
+    address is refused at render time.
+  - `gateway.enableGatewayServiceRouting` (`enable_gateway_service_routing`).
+    Upstream's chart turns gateway-mediated service URLs off for Kubernetes. Here the
+    default `""` keeps them on exactly when `gatewayIngress.serviceHosts` publishes
+    them, and off otherwise; `true` or `false` decides. `false` with
+    `serviceHosts.enabled` is refused.
+  - `driver.policyDnsIpv6Egress` (`auto`, `enabled`, `disabled`) and
+    `driver.nat64Prefixes` (RFC 6052 lengths only) for the supervisor's IPv6 egress.
+  - The `app.kubernetes.io/version` label is sanitized as upstream's (`+` → `_`,
+    63 characters).
+  - `gatewayConfig` may not set `openshell.gateway.spiffe_broker`: upstream's chart
+    allows it only with its shared-supervisor topology, which this chart does not
+    run.
+  - Covered by `scripts/check-chart-parity.sh` (section 22).
+
+### Upstream changes that did not break us
+
+- Upstream's chart gained `supervisor.pool`, `supervisor.listenAddress`,
+  `supervisor.resources` and the SPIFFE Broker settings; they configure its shared
+  supervisor pool, which this chart does not render (see 0.12.0).
+- The gateway's new TOML settings (`database_auth`, `enable_workspace_secrets`,
+  `enable_secret_reveal`, `[openshell.gateway.audit]`,
+  `[openshell.gateway.otlp.metrics]`) pass through `gatewayConfig` unchanged.
+- The `OpenShell` service grew from 86 to 94 RPCs (workspace secrets, provider access
+  tokens); existing messages only gained fields. The compute driver protocol is
+  unchanged, and so is the rest of upstream's `main.rs`.
+
+### Upgrading
+
+- **Images now come from `quay.io`.** A cluster that may only pull from an allowlist
+  of registries needs `quay.io/ai-openshell` added; a mirror needs the new paths.
+- **`openshell service expose` without `gatewayIngress.serviceHosts`** (for example
+  through a port-forward) needs `gateway.enableGatewayServiceRouting: true` now.
+  Installs that publish service hosts keep working unchanged.
+- Install the v0.1.10 CLI (`docs/install-cli.md`).
+- Upstream v0.1.10 tests Kubernetes 1.33 and later only.
+
+### Documentation
+
+- `values.example.yaml` sets `gateway.enableGatewayServiceRouting: true`, so the
+  `openshell service expose` step of `docs/getting-started.md` (through a
+  port-forward) keeps working; both guides explain the setting.
+- Version references, CLI downloads and proto links point at v0.1.10 and
+  `github.com/ai-openshell/openshell`. The API guide counts 94 RPCs; its Python
+  sample's messages are unchanged in v0.1.10.
+
 ## [0.15.0] — 2026-11-23
 
 ### Changed

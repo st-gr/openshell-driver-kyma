@@ -133,7 +133,7 @@ The last line proves the gateway is talking to the driver over the shared
 Unix socket. If it is missing, check the driver container's logs.
 
 Reach the gateway from your laptop, create a sandbox, get a shell in it
-(install the v0.1.9 CLI first, see [install-cli.md](install-cli.md)):
+(install the v0.1.10 CLI first, see [install-cli.md](install-cli.md)):
 
 ```bash
 kubectl -n "$NS" port-forward svc/ods-openshell-driver-kyma 8080:8080 &
@@ -244,8 +244,10 @@ interpreter of any other SDK your sandbox image uses to
 
 Upstream's `openshell service expose` relays a loopback port of the sandbox
 through the gateway; nothing routes to the pod itself (see
-[`production-deployment.md`](production-deployment.md)). The service must
-listen on `127.0.0.1`:
+[`production-deployment.md`](production-deployment.md)). It needs gateway
+service routing, which `values.example.yaml` turns on
+(`gateway.enableGatewayServiceRouting: true`; upstream's chart leaves it off
+since v0.1.10). The service must listen on `127.0.0.1`:
 
 ```bash
 openshell sandbox create --detach --name web --from python:3.12-slim \
@@ -408,7 +410,7 @@ PodSecurity`.** The namespace label is wrong or missing — re-run Step 2.
 
 **Sandbox stuck `Pending` with `Failed to pull image …` in the pod
 events.** The chart pins upstream's supervisor, sandbox-runtime and gateway
-images by digest from `ghcr.io/nvidia/openshell/`, which is public. A private
+images by digest from `quay.io/ai-openshell/`, which is public. A private
 sandbox image needs an image pull Secret: set
 `driver.sandboxImagePullSecrets` for the sandbox pods, and
 `imagePullSecrets[0].name` for the driver+gateway pod.

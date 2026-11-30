@@ -4,9 +4,9 @@
 [![helm-lint](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/helm-lint.yml/badge.svg)](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/helm-lint.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-A compute driver that runs [OpenShell](https://github.com/NVIDIA/OpenShell)
+A compute driver that runs [OpenShell](https://github.com/ai-openshell/openshell)
 agent sandboxes on **SAP BTP Kyma** clusters. The driver runs upstream
-OpenShell's Kubernetes driver (`openshell-driver-kubernetes`, release v0.1.9)
+OpenShell's Kubernetes driver (`openshell-driver-kubernetes`, release v0.1.10)
 unchanged, so every `ComputeDriver` RPC, the sandbox lifecycle and the
 isolation are upstream's. It adds only request enrichment (the Istio opt-out
 and Kagenti labels, plus configured sandbox environment) and Pod Security
@@ -26,7 +26,7 @@ openshell-gateway ── Unix domain socket ── openshell-driver-kyma (Rust, 
                                                          namespace PSA labels, /healthz /readyz)
 ```
 
-**Version 0.15.0** (upstream OpenShell v0.1.9). Upgrade notes for every
+**Version 0.16.0** (upstream OpenShell v0.1.10). Upgrade notes for every
 release are in the [CHANGELOG](CHANGELOG.md).
 
 The chart also provides: in-place sandbox configuration updates (the driver
@@ -134,7 +134,7 @@ sign-off requirements (`git commit -s` on every commit).
 
 ## Reference and credits
 
-- The driver is built on [NVIDIA/OpenShell](https://github.com/NVIDIA/OpenShell)
+- The driver is built on [OpenShell](https://github.com/ai-openshell/openshell)
   (Apache-2.0): its `openshell-driver-kubernetes`, `openshell-core` and
   `openshell-otel` crates are git dependencies pinned to one release tag.
   Nothing from upstream is vendored.

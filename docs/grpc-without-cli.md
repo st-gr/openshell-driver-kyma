@@ -14,7 +14,7 @@ support, and worked examples invoking real RPCs.
 
 ## What the server speaks
 
-The upstream NVIDIA gateway image `ghcr.io/nvidia/openshell/gateway` (the
+The upstream gateway image `quay.io/ai-openshell/gateway` (the
 image the chart runs by default) serves:
 
 | Surface | Status |
@@ -56,13 +56,13 @@ files you need:
 ```bash
 mkdir -p /tmp/proto && cd /tmp/proto
 for f in datamodel.proto options.proto sandbox.proto openshell.proto; do
-  curl -fsSL "https://raw.githubusercontent.com/NVIDIA/OpenShell/v0.1.9/proto/$f" -o "$f"
+  curl -fsSL "https://raw.githubusercontent.com/ai-openshell/openshell/v0.1.10/proto/$f" -o "$f"
 done
 ```
 
 These pin the message types you'll send and the response shapes you'll
 get back. Use the tag of the upstream release your gateway image was built
-from: the chart's `upstream.version` (`v0.1.9`).
+from: the chart's `upstream.version` (`v0.1.10`).
 
 ## Reach the gateway
 
