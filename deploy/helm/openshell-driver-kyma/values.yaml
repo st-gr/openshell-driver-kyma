@@ -97,12 +97,12 @@ driver:
   # starting with `sha256:` and the helper emits `<repo>@sha256:<digest>`
   # automatically.
   #
-  # This digest is supervisor v0.1.10, version-matched to gateway.image
+  # This digest is supervisor v0.1.11, version-matched to gateway.image
   # below. Upstream publishes its images on quay.io/ai-openshell since v0.1.10
   # (ghcr.io/nvidia/openshell before). It tracked `:latest` until chart 0.3.0 —
   # that tag moved twice in one week, so sandboxes were silently picking up new
   # privileged binaries. Re-pin both together when bumping upstream.
-  supervisorImage: quay.io/ai-openshell/supervisor@sha256:3bfb2f5a145a9e93495870682bf5fda242df76e0f3017a9279355e7606fbf3f2
+  supervisorImage: quay.io/ai-openshell/supervisor@sha256:32be028b0d174e7e2144d3c373ff7b377110f2ed6456c51a2fbd0d66f5365820
   # The gateway endpoint sandboxes dial (OPENSHELL_GRPC_ENDPOINT). Empty
   # defaults to this release's Service when gateway.enabled is true, https://
   # when gateway.tls.enabled and http:// otherwise, as upstream's chart derives
@@ -200,7 +200,7 @@ driver:
   # Sandbox runtime (isolation backend) image, digest-pinned. Upstream's
   # compiled-in default depends on build variables a git-dependency build does
   # not set, so the chart always passes it.
-  sandboxRuntimeImage: quay.io/ai-openshell/sandbox@sha256:32464032861d3efa30259099a6a9c5541f6b3a5b6bef4eb273d70a7e5d7e994d
+  sandboxRuntimeImage: quay.io/ai-openshell/sandbox@sha256:bb4acf54be4389e49bd51da83d6dbbd2c37e4ef889fc8e5b961f57179b7a77ae
   sandboxRuntimeImagePullPolicy: ""
   supervisorImagePullPolicy: ""
   # Default sandbox image when a create request names none
@@ -344,7 +344,7 @@ driver:
 # The upstream OpenShell release (github.com/ai-openshell/openshell) this chart's driver links. Must equal
 # the tag in the workspace Cargo.toml (scripts/check-chart-render.sh).
 upstream:
-  version: v0.1.10
+  version: v0.1.11
 
 networkPolicy:
   # NetworkPolicies the chart renders:
@@ -470,7 +470,7 @@ gateway:
       timeoutSeconds: 1
       failureThreshold: 3
   image:
-    # Pinned by digest to the gateway image upstream published for `v0.1.10`,
+    # Pinned by digest to the gateway image upstream published for `v0.1.11`,
     # the same release as `upstream.version`, the Cargo.toml tag, the
     # supervisor and sandbox runtime images above, and the `openshell` CLI the
     # provider hook downloads. Re-pin them together when `upstream.version`
@@ -478,7 +478,7 @@ gateway:
     # shape changed. Resolve a digest with `docker buildx imagetools inspect`
     # on quay.io/ai-openshell/gateway:<upstream version without v>
     repository: quay.io/ai-openshell/gateway
-    tag: "sha256:9ee945079d1f9b784d59232ba38e133b9b2797b821dc5cadb4abfccb51902f1d"
+    tag: "sha256:bd9d96fe8c9dd178028e74a99f9212fc00098123bae238a25d340ad9426b646e"
     pullPolicy: IfNotPresent
   # The gateway's name: its OCSF identity, its OTel resource and the in-process
   # driver build context. "" = the chart fullname. driver.gatewayName, the
