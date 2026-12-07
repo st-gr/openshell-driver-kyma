@@ -90,14 +90,16 @@ rules:
     resources: ["serviceaccounts"]
     verbs: ["create", "get"]
   {{- if $ssh.enabled }}
-  # Apply the gateway-only SSH ingress policy in each managed namespace.
+  # Server-side apply needs patch only for the fixed SSH policy name; the
+  # shared rule above provides get/create for runtime policies.
   # Upstream gates this on its networkPolicy.enabled, the value that sets
   # managed_ssh_ingress.enabled in its gateway config; here the rule follows
   # the effective value (openshell-driver-kyma.managedSshIngress), which
   # derives from the same networkPolicy.enabled with the in-pod gateway.
   - apiGroups: ["networking.k8s.io"]
     resources: ["networkpolicies"]
-    verbs: ["get", "create", "patch", "update"]
+    resourceNames: ["openshell-sandbox-ssh"]
+    verbs: ["patch"]
   {{- end }}
   {{- end }}
 {{- end }}
