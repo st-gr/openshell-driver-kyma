@@ -966,7 +966,7 @@ def effective_rules(documents, where):
 
 SANDBOX_VERBS = ["create", "delete", "get", "list", "patch", "update", "watch"]
 # Blocks of (apiGroup, resource, verbs[, resourceNames]) rows. Upstream's come from
-# the v0.1.7 templates of deploy/helm/openshell (role.yaml for shared mode, whose
+# the v0.1.11 templates of deploy/helm/openshell (role.yaml for shared mode, whose
 # Role holds the namespaced rights; clusterrole.yaml for the cluster-wide rights of
 # every mode and the namespaced rights of the other modes); the line numbers refer to those.
 # The rules are unchanged since v0.1.4: v0.1.9 (unchanged from v0.1.7 and v0.1.8) only adds ConfigMap get/create for
@@ -987,10 +987,11 @@ NAMESPACE_GET = [("", "namespaces", ["get"])]                                   
 NAMESPACE_DISCOVERY = [("", "namespaces", ["list", "watch"])]                       # clusterrole.yaml:59-62, managed and operator
 NAMESPACE_LIFECYCLE = [("", "namespaces", ["create", "delete"])]                    # clusterrole.yaml:63-66, managed
 WORKSPACE_SERVICEACCOUNTS = [("", "serviceaccounts", ["create", "get"])]            # clusterrole.yaml:134-140, managed
-# clusterrole.yaml:141-152 applies the SSH-ingress policy in each workspace. Upstream gates it on its
+# clusterrole.yaml:141-152 (v0.1.11: patch on the fixed name openshell-sandbox-ssh only; get/create come from WORKLOAD)
+# applies the SSH-ingress policy in each workspace. Upstream gates it on its
 # networkPolicy.enabled, which sets managed_ssh_ingress.enabled there; here it follows the effective
 # managed SSH ingress, which derives from networkPolicy.enabled with the in-pod gateway (see check 4).
-SSH_INGRESS_POLICY = [("networking.k8s.io", "networkpolicies", ["get", "create", "patch", "update"])]
+SSH_INGRESS_POLICY = [("networking.k8s.io", "networkpolicies", ["patch"], ("openshell-sandbox-ssh",))]
 # The Kyma layer (src/namespaces.rs): a merge patch that labels a managed namespace.
 KYMA_PSA_LABEL = [("", "namespaces", ["patch"])]
 

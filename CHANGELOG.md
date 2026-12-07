@@ -6,6 +6,25 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-07
+
+### Changed
+
+- **Upstream OpenShell v0.1.10 → v0.1.11**: crates, chart `upstream.version`, and the
+  gateway, supervisor and sandbox-runtime digests.
+  - **`kube` 5.2.0** (was 5.0.0), upstream's new pin, so the driver still links one
+    Kubernetes client stack with upstream's driver.
+  - **Managed SSH ingress RBAC narrowed.** Upstream's ClusterRole now grants only
+    `patch` on NetworkPolicy `openshell-sandbox-ssh` (server-side apply) instead of
+    get/create/patch/update on all NetworkPolicies; get/create stay in the shared
+    workload rule. The chart's `clusterrole.yaml` and check 5 mirror this.
+  - Upstream's option surface and the rest of its `main.rs` did not change: no
+    driver code changes were needed.
+  - Not mirrored: upstream's gateway `/tmp` emptyDir and `readOnlyRootFilesystem` (this
+    chart already has both), its gateway/supervisor resource defaults (this chart sets
+    its own), and the StorageClass preflight (off by default; this chart's gateway
+    does not use upstream's StatefulSet PVC).
+
 ## [0.16.0] — 2026-11-30
 
 ### Changed
