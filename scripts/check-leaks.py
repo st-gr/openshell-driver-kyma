@@ -7,12 +7,24 @@ redaction-map hit) and never quote the matched text. A finding is fixed at
 its source, never allowlisted. Python 3.9+, standard library only.
 """
 
+import argparse
 import collections
 import ipaddress
+import json
+import os
 import re
-from typing import Callable, Iterable, List, Mapping, Tuple
+import subprocess
+import sys
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 Finding = collections.namedtuple("Finding", "path line rule mock")
+
+# What the gate scans when no PATH is given, relative to the repository root.
+DEFAULT_SCOPE = ("docs", "screencast", "setup", "README.md", "CHANGELOG.md", "deploy/helm")
+# Local redaction maps (real value -> mock value); gitignored, read when present.
+DEFAULT_MAPS = ("screencast/redact.local.json", "screencast/redact.extra.local.json")
+# Recordings and captions: only loopback and 203.0.113.0/24 addresses may appear.
+STRICT_IP_SUFFIXES = (".cast", ".vtt", ".srt")
 
 # Host labels that stand for "your value here" in documentation.
 PLACEHOLDER_LABELS = frozenset(
@@ -162,3 +174,99 @@ def scan_name(path: str) -> List[Finding]:
     for rule in _NAME_RULES:
         findings.extend(Finding(path, 0, name, "") for name in rule(path))
     return _sorted(findings)
+
+
+class GateError(Exception):
+    """An error whose message is safe to print: it never quotes file contents."""
+
+
+def load_redactions(paths: Sequence[str]) -> Dict[str, str]:
+    """Merge the redaction maps that exist; later files win."""
+    merged = {}  # type: Dict[str, str]
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        name = os.path.basename(path)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (ValueError, OSError):
+            raise GateError(name + " is not valid JSON") from None
+        if not isinstance(data, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in data.items()
+        ):
+            raise GateError(name + " must map strings to strings")
+        merged.update(data)
+    return merged
+
+
+def list_files(root: str, scope: Sequence[str]) -> List[str]:
+    """Tracked and untracked-but-not-ignored files under the existing scope paths."""
+    existing = [p for p in scope if os.path.exists(os.path.join(root, p))]
+    if not existing:
+        return []
+    try:
+        out = subprocess.run(
+            ["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"]
+            + existing,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        raise GateError("git ls-files failed in " + root) from None
+    return sorted({p for p in out.decode("utf-8", "surrogateescape").split("\0") if p})
+
+
+def _read_text(path: str) -> Optional[str]:
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    if b"\0" in data[:8192]:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Fail when a cluster id, tenant host, email, key or secret reaches a published path."
+    )
+    parser.add_argument("--root", default=".", help="repository root (default: current directory)")
+    parser.add_argument("--map", action="append", help="redaction map JSON (repeatable)")
+    parser.add_argument("paths", nargs="*", help="paths to scan (default: the published paths)")
+    args = parser.parse_args(argv)
+
+    root = args.root
+    maps = args.map if args.map else [os.path.join(root, m) for m in DEFAULT_MAPS]
+    try:
+        redactions = load_redactions(maps)
+        files = list_files(root, args.paths or DEFAULT_SCOPE)
+    except GateError as err:
+        print(err, file=sys.stderr)
+        return 2
+
+    findings = []
+    for rel in files:
+        findings.extend(scan_name(rel))
+        text = _read_text(os.path.join(root, rel))
+        if text is not None:
+            findings.extend(scan_text(rel, text, redactions, rel.endswith(STRICT_IP_SUFFIXES)))
+
+    findings.sort(key=lambda f: (f.path, f.line, f.rule, f.mock))
+    for f in findings:
+        suffix = " (should show: " + f.mock + ")" if f.rule == "redaction-map" else ""
+        print("{}:{}: {}{}".format(f.path, f.line, f.rule, suffix))
+    if findings:
+        print("leak gate: {} finding(s)".format(len(findings)))
+        return 1
+    print("leak gate: clean ({} files)".format(len(files)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

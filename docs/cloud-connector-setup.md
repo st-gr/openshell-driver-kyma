@@ -109,7 +109,7 @@ The "Add Service Channel" dialog asks for four required fields:
 - **K8s Service ID** — a unique label that identifies this channel
   within the SCC instance. Convention: the cluster's shoot ID (the
   segment between `api.` and `.kyma.ondemand.com`, e.g.
-  `c-abc1234`). It must be unique across all Service Channels on
+  `c-0000000`). It must be unique across all Service Channels on
   the same SCC; reusing the shoot ID makes that natural.
 - **Local Port** — any free TCP port on the SCC host EXCEPT
   `8443` (reserved by SCC's own admin UI) and `8080` (reserved by

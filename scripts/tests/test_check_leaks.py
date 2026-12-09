@@ -4,8 +4,13 @@ Every value here is invented. Key-shaped fixtures are assembled at runtime so
 that the repository's gitleaks scan never sees a key-shaped literal.
 """
 
+import contextlib
 import importlib.util
+import io
 import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -193,6 +198,89 @@ class RuleTests(unittest.TestCase):
             check_leaks.PLACEHOLDER_LABELS,
             frozenset({"c-0000000", "your-cluster-id", "my-tenant", "your-tenant", "tenant", "example", "*"}),
         )
+
+
+@unittest.skipUnless(shutil.which("git"), "git required")
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, rel, content, add=True):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        mode = "wb" if isinstance(content, bytes) else "w"
+        with open(path, mode) as fh:
+            fh.write(content)
+        if add:
+            subprocess.run(["git", "-C", self.root, "add", rel], check=True)
+        return path
+
+    def run_gate(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = check_leaks.main(["--root", self.root] + list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_clean_repo_returns_0(self):
+        self.write("README.md", "hello\n")
+        code, out, _ = self.run_gate()
+        self.assertEqual(code, 0)
+        self.assertIn("leak gate: clean", out)
+
+    def test_finding_returns_1_with_path_line_rule(self):
+        self.write("docs/a.md", "one\ntwo\nc-1234abc\n")
+        code, out, _ = self.run_gate()
+        self.assertEqual(code, 1)
+        self.assertIn("docs/a.md:3: cluster-id", out)
+        self.assertIn("leak gate: 1 finding(s)", out)
+
+    def test_output_never_contains_real_value(self):
+        self.write("docs/a.md", "tenant real-secret-value here\n")
+        mapfile = self.write("redact.local.json", '{"real-secret-value": "demo"}', add=False)
+        code, out, err = self.run_gate("--map", mapfile)
+        self.assertEqual(code, 1)
+        self.assertIn("docs/a.md:1: redaction-map (should show: demo)", out)
+        self.assertNotIn("real-secret-value", out + err)
+
+    def test_binary_and_non_utf8_files_are_skipped(self):
+        self.write("docs/img.png", b"\x89PNG\x00\x00 c-1234abc")
+        self.write("docs/latin.md", "caf\u00e9 c-1234abc\n".encode("latin-1"))
+        code, out, _ = self.run_gate()
+        self.assertEqual(code, 0, out)
+
+    def test_missing_scope_paths_are_ignored(self):
+        self.write("README.md", "hello\n")
+        code, _, err = self.run_gate()
+        self.assertEqual(code, 0, err)
+
+    def test_untracked_files_scanned_excluded_files_not(self):
+        self.write("README.md", "hello\n")
+        self.write("docs/new.md", "c-1234abc\n", add=False)
+        self.assertEqual(self.run_gate()[0], 1)
+        with open(os.path.join(self.root, ".git", "info", "exclude"), "a") as fh:
+            fh.write("/docs/new.md\n")
+        self.assertEqual(self.run_gate()[0], 0)
+
+    def test_invalid_map_exits_2_without_quoting(self):
+        self.write("README.md", "hello\n")
+        mapfile = self.write("redact.local.json", '{"real-secret-value": ', add=False)
+        code, out, err = self.run_gate("--map", mapfile)
+        self.assertEqual(code, 2)
+        self.assertEqual(err.strip(), "redact.local.json is not valid JSON")
+        self.assertNotIn("real-secret-value", out + err)
+
+    def test_strict_ip_applies_to_casts_only(self):
+        self.write("docs/a.md", "10.0.0.5\n")
+        self.write("screencast/a.cast", "10.0.0.5\n")
+        code, out, _ = self.run_gate()
+        self.assertEqual(code, 1)
+        self.assertIn("screencast/a.cast:1: ipv4", out)
+        self.assertNotIn("docs/a.md", out)
 
 
 if __name__ == "__main__":
