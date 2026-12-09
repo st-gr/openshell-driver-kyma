@@ -86,6 +86,7 @@ class StageATests(unittest.TestCase):
                 "sap": {"serviceKeySecret": {"name": "ods-sap-aicore-key", "key": "service-key.json"},
                         "resourceGroup": "default"},
                 "modelMap": {"claude-opus-4.8": "dep-opus", "claude-haiku-4.5": "dep-haiku"},
+                "singleDeploymentId": "dep-opus",
             },
             "inferenceProvider": {
                 "enabled": True, "type": "anthropic", "baseUrl": BRIDGE,

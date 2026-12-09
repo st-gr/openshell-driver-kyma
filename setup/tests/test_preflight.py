@@ -56,7 +56,7 @@ class PreflightTests(unittest.TestCase):
         with self.assertRaises(SetupError) as ctx:
             preflight.check(FakeRunner(r, out=io.StringIO()))
         self.assertEqual(str(ctx.exception),
-                         "the cluster of context shoot--…--c-00… does not answer: dial tcp: i/o timeout")
+                         "the cluster of context …c-00… does not answer: dial tcp: i/o timeout")
 
     def test_preflight_unreachable_reason_is_masked_first_line(self):
         r = responses()

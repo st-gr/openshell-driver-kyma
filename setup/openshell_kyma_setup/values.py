@@ -79,6 +79,9 @@ def stage_a(answers, release):
                                          "key": "service-key.json"},
                     "resourceGroup": answers["resource_group"]},
             "modelMap": {m: ids[m] for m in models},
+            # Model ids Claude Code sends that are not in modelMap (its small,
+            # fast model) go to the default model's deployment.
+            "singleDeploymentId": ids[models[0]],
         }
         data["inferenceProvider"] = {
             "enabled": True, "type": "anthropic",

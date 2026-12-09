@@ -5,7 +5,7 @@ import secrets
 
 from openshell_kyma_setup import actions, cluster, preflight, values
 from openshell_kyma_setup.errors import Aborted, ContextMismatch, SetupError
-from openshell_kyma_setup.mask import mask
+from openshell_kyma_setup.mask import mask, mask_context
 from openshell_kyma_setup.nextsteps import cli_hint, next_steps_team, next_steps_try  # noqa: F401
 from openshell_kyma_setup.prompts import AnswersPrompter, ask_all, review
 from openshell_kyma_setup.questions import team_questions, try_questions  # noqa: F401
@@ -27,7 +27,7 @@ def _start(runner, prompter, answers, questions_for):
     if expected is not None:
         if expected != context:
             raise ContextMismatch("answers file is for context %s, current is %s"
-                                  % (mask(expected), mask(context)))
+                                  % (mask_context(expected), mask_context(context)))
         answers["context_ok"] = True
     answers["context"] = context
     ask_all(prompter, lambda a: questions_for(a)[:3], answers)
@@ -67,8 +67,27 @@ def _secret_names(answers):
     return ["%s-anthropic-key" % answers["release"]]
 
 
-def _release_exists(runner, answers, out):
-    if cluster.release_values(runner, answers["namespace"], answers["release"]) is None:
+def _stuck(state, answers, out):
+    """True (and how to resolve it) when an interrupted helm run left the release pending."""
+    if not state or not state[0].startswith("pending"):
+        return False
+    release, ns = answers["release"], answers["namespace"]
+    _say(out, "release %s is %s: an earlier helm run was interrupted. Look at "
+              "`helm history %s -n %s`, then `helm rollback %s -n %s` (or, for a first "
+              "install, `helm uninstall %s -n %s`), and run this again."
+         % (release, state[0], release, ns, release, ns, release, ns))
+    return True
+
+
+def _release_blocks_try(runner, answers, out):
+    """True when the try stage must stop (reason printed). A failed first install may run again."""
+    state = cluster.release_status(runner, answers["namespace"], answers["release"])
+    if state is None:
+        return False
+    if _stuck(state, answers, out):
+        return True
+    if state == ("failed", 1):
+        _say(out, "release %s failed on its first install; installing it again" % answers["release"])
         return False
     _say(out, "release %s exists; run with --stage team to open it to your team, "
               "or choose another release name" % answers["release"])
@@ -114,14 +133,14 @@ def _finish(out, runner, info, steps_path, text):
 def run_try(runner, prompter, info, out, answers=None):
     answers = {} if answers is None else answers
     _start(runner, prompter, answers, try_questions)
-    if _release_exists(runner, answers, out):
+    if _release_blocks_try(runner, answers, out):
         return 1
     has_controller = cluster.agent_sandbox_installed(runner)
     ask_all(prompter, try_questions, answers)
     review(prompter, try_questions, answers, out,
            footer=_try_plan(runner, has_controller, {}, info.chart_version))
     _require(answers, "context_ok")
-    if _release_exists(runner, answers, out):
+    if _release_blocks_try(runner, answers, out):
         return 1
     release, ns = answers["release"], answers["namespace"]
     data = values.stage_a(answers, release)
@@ -160,6 +179,8 @@ def run_team(runner, prompter, info, out, answers=None):
     answers = {} if answers is None else answers
     _start(runner, prompter, answers, team_questions)
     release, ns = answers["release"], answers["namespace"]
+    if _stuck(cluster.release_status(runner, ns, release), answers, out):
+        return 1
     live = cluster.release_values(runner, ns, release)
     if live is None:
         _say(out, "no release %s in %s; run the try stage first" % (release, ns))

@@ -42,6 +42,7 @@ def main(argv=None, runner=None, input_fn=None, out=None, err=None):
     out = out or sys.stdout
     err = err or sys.stderr
     args = _parser().parse_args(argv)
+    answers = {}
     try:
         info = release_info()
         if args.version:
@@ -62,6 +63,15 @@ def main(argv=None, runner=None, input_fn=None, out=None, err=None):
             prompter = Prompter(input_fn=input_fn or input, out=out)
         run = flows.run_team if args.stage == "team" else flows.run_try
         return run(runner, prompter, info, out, answers)
+    except KeyboardInterrupt:
+        if runner is not None and runner.changed:
+            release = answers.get("release", "ods")
+            ns = answers.get("namespace", "openshell-system")
+            print("\ninterrupted after changes to the cluster; check the release with "
+                  "`helm status %s -n %s` before running this again" % (release, ns), file=err)
+        else:
+            print("\naborted, nothing changed", file=err)
+        return 130
     except ContextMismatch as e:
         print(str(e), file=err)
         return 2

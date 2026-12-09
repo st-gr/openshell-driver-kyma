@@ -4,7 +4,7 @@ import re
 import sys
 
 from openshell_kyma_setup.errors import SetupError
-from openshell_kyma_setup.mask import mask
+from openshell_kyma_setup.mask import mask, mask_context
 
 MIN_HELM = (3, 12)
 
@@ -28,5 +28,5 @@ def check(runner):
     if ready.code != 0:
         reason = (ready.stderr.strip().splitlines() or ["no reason given"])[0]
         raise SetupError("the cluster of context %s does not answer: %s"
-                         % (mask(context), mask(reason)))
+                         % (mask_context(context), mask(reason)))
     return context

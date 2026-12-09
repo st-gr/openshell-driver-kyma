@@ -50,7 +50,7 @@ def check(q, value):
     if q.kind == "path":
         path = os.path.abspath(os.path.expanduser(value))
         if not os.path.isfile(path):
-            raise _Invalid("no such file: %s" % value)
+            raise _Invalid("no such file (the answer is not shown, in case it was a key)")
         return path
     error = q.validate(value) if q.validate else None
     if error:

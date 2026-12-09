@@ -14,12 +14,15 @@ CommandResult = namedtuple("CommandResult", "code stdout stderr")
 class Runner:
     def __init__(self, out=sys.stdout):
         self.out = out
+        self.changed = False  # set once a command that writes to the cluster has started
 
     def run(self, argv, stdin=None, check=True, show=True, note=None):
         """Run argv. stdin (bytes) is passed through and never printed; note says what it holds."""
         if show:
             line = "$ " + mask(shlex.join(argv)) + ("  # " + mask(note) if note else "")
             print(line, file=self.out, flush=True)
+        if argv[:2] in (["kubectl", "apply"], ["helm", "upgrade"]):
+            self.changed = True
         result = self._execute(argv, stdin)
         if check and result.code != 0:
             tail = "\n".join(result.stderr.strip().splitlines()[-5:])
@@ -49,7 +52,7 @@ class FakeRunner(Runner):
         self.calls.append((list(argv), stdin))
         for prefix, response in self.responses.items():
             if tuple(argv[:len(prefix)]) == tuple(prefix):
-                if isinstance(response, Exception):
+                if isinstance(response, BaseException):
                     raise response
                 return response
         raise AssertionError(argv)

@@ -36,5 +36,16 @@ class BuildTests(unittest.TestCase):
         self.assertFalse([n for n in names if n.endswith(".pyc") or "tests" in n], names)
 
 
+class IgnoreTests(unittest.TestCase):
+    @unittest.skipUnless(__import__("shutil").which("git"), "git not on PATH")
+    def test_output_dir_is_git_ignored(self):
+        root = os.path.join(HERE, "..", "..")
+        if not os.path.isdir(os.path.join(root, ".git")) and not os.path.isfile(os.path.join(root, ".git")):
+            self.skipTest("not a git checkout")
+        for path in ("setup/openshell-kyma/ods-values.yaml", "openshell-kyma/ods-next-steps.txt"):
+            proc = subprocess.run(["git", "check-ignore", "-q", path], cwd=root)
+            self.assertEqual(proc.returncode, 0, path)
+
+
 if __name__ == "__main__":
     unittest.main()

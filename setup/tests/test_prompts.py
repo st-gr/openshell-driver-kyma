@@ -79,6 +79,15 @@ class PrompterTests(unittest.TestCase):
         self.assertEqual(got, os.path.abspath(self.path))
         self.assertIn("no such file", out.getvalue())
 
+    def test_path_error_does_not_echo_value(self):
+        pasted = "sk-" + "x" * 30
+        out = io.StringIO()
+        Prompter(input_fn=scripted(pasted, self.path), out=out).ask(Question("f", "File", kind="path"))
+        self.assertNotIn(pasted, out.getvalue())
+        with self.assertRaises(SetupError) as ctx:
+            prompts.validate(Question("f", "File", kind="path"), pasted)
+        self.assertNotIn(pasted, str(ctx.exception))
+
     def test_list_kind_splits_and_validates_items(self):
         q = Question("cidrs", "CIDRs", kind="list", default=[],
                      validate=lambda v: None if "/" in v else "not a CIDR")

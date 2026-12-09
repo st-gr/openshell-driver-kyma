@@ -63,7 +63,7 @@ class ActionTests(unittest.TestCase):
         r = fake()
         actions.apply_secret(r, "ns", "ods-anthropic-key", {"api-key": SECRET})
         argv, stdin = r.calls[0]
-        self.assertEqual(argv, ["kubectl", "apply", "-f", "-"])
+        self.assertEqual(argv, ["kubectl", "apply", "--server-side", "--force-conflicts", "--field-manager=openshell-kyma-setup", "-f", "-"])
         self.assertNotIn(SECRET.decode(), " ".join(argv))
         self.assertNotIn(SECRET.decode(), r.out.getvalue())
         manifest = json.loads(stdin)
@@ -76,14 +76,14 @@ class ActionTests(unittest.TestCase):
         actions.ensure_namespace(r, "ns")
         actions.apply_secret(r, "ns", "ods-anthropic-key", {"api-key": SECRET})
         printed = r.out.getvalue()
-        self.assertIn("$ kubectl apply -f -  # Namespace ns\n", printed)
-        self.assertIn("$ kubectl apply -f -  # Secret ns/ods-anthropic-key (value not shown)\n", printed)
+        self.assertIn("$ kubectl apply --server-side --force-conflicts --field-manager=openshell-kyma-setup -f -  # Namespace ns\n", printed)
+        self.assertIn("$ kubectl apply --server-side --force-conflicts --field-manager=openshell-kyma-setup -f -  # Secret ns/ods-anthropic-key (value not shown)\n", printed)
 
     def test_ensure_namespace_labels(self):
         r = fake()
         actions.ensure_namespace(r, "openshell-system")
         argv, stdin = r.calls[0]
-        self.assertEqual(argv, ["kubectl", "apply", "-f", "-"])
+        self.assertEqual(argv, ["kubectl", "apply", "--server-side", "--force-conflicts", "--field-manager=openshell-kyma-setup", "-f", "-"])
         manifest = json.loads(stdin)
         self.assertEqual(manifest["kind"], "Namespace")
         self.assertEqual(manifest["metadata"]["name"], "openshell-system")
@@ -114,7 +114,7 @@ class ActionTests(unittest.TestCase):
         with mock.patch.object(actions, "AGENT_SANDBOX_SHA256", hashlib.sha256(body).hexdigest()):
             actions.install_agent_sandbox(r, fetch=lambda url: seen.append(url) or body)
         self.assertEqual(seen, [actions.AGENT_SANDBOX_URL])
-        self.assertEqual(r.calls[0], (["kubectl", "apply", "-f", "-"], body))
+        self.assertEqual(r.calls[0], (["kubectl", "apply", "--server-side", "--force-conflicts", "--field-manager=openshell-kyma-setup", "-f", "-"], body))
         self.assertEqual(r.calls[1][0], ["kubectl", "-n", "agent-sandbox-system", "rollout", "status",
                                          "deployment/agent-sandbox-controller", "--timeout=120s"])
 

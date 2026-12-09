@@ -122,3 +122,6 @@ sensitive-PII-created-sap-cloud-connector-gitignore.png
 redact.local.json
 redact.extra.local.json
 screencast/out/
+
+# setup script output (values hold the cluster domain)
+openshell-kyma/

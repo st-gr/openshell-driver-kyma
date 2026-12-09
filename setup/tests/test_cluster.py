@@ -48,6 +48,13 @@ class ClusterTests(unittest.TestCase):
         with self.assertRaises(SetupError):
             cluster.release_values(r, "ns", "ods")
 
+    def test_release_status(self):
+        r = fake({("helm", "status"): CommandResult(1, "", "Error: release: not found")})
+        self.assertIsNone(cluster.release_status(r, "ns", "ods"))
+        self.assertEqual(r.calls[0][0], ["helm", "status", "ods", "-n", "ns", "-o", "json"])
+        r = fake({("helm", "status"): ok({"version": 1, "info": {"status": "failed"}})})
+        self.assertEqual(cluster.release_status(r, "ns", "ods"), ("failed", 1))
+
     def test_agent_sandbox_installed_true_false(self):
         crd = ("kubectl", "get", "crd", "sandboxes.agents.x-k8s.io")
         self.assertTrue(cluster.agent_sandbox_installed(fake({crd: CommandResult(0, "x", "")})))

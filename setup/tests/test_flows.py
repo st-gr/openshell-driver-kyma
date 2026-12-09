@@ -29,6 +29,7 @@ def base_responses():
         ("helm", "version"): CommandResult(0, "v3.16.0+g1a2b\n", ""),
         ("kubectl", "config", "current-context"): CommandResult(0, CONTEXT + "\n", ""),
         ("kubectl", "get", "--raw"): OK,
+        ("helm", "status"): CommandResult(1, "", "Error: release: not found"),
         ("helm", "get", "values"): CommandResult(1, "", "Error: release: not found"),
         ("kubectl", "get", "crd"): OK,
         ("kubectl", "get", "namespace"): NOT_FOUND,
@@ -37,6 +38,10 @@ def base_responses():
         ("helm", "template"): CommandResult(0, "---\nkind: ConfigMap\nmetadata:\n  name: x\n", ""),
         ("openshell", "--version"): CommandResult(0, "openshell %s\n" % UPSTREAM.lstrip("v"), ""),
     }
+
+
+def status(state, version):
+    return CommandResult(0, json.dumps({"version": version, "info": {"status": state}}), "")
 
 
 def writes(runner):
@@ -149,10 +154,49 @@ class TryTests(FlowTestCase):
 
     def test_try_existing_release_refuses(self):
         r = base_responses()
-        r[("helm", "get", "values")] = CommandResult(0, "{}", "")
+        r[("helm", "status")] = status("deployed", 1)
         code, runner, out = self.run_cli(SAP, r)
         self.assertEqual(code, 1)
         self.assertIn("release ods exists; run with --stage team", out)
+        self.assertEqual(writes(runner), [])
+
+    def test_try_failed_first_install_runs_again(self):
+        r = base_responses()
+        r[("helm", "status")] = status("failed", 1)
+        code, runner, out = self.run_cli(SAP, r)
+        self.assertEqual(code, 0, out)
+        self.assertIn(["helm", "upgrade"], [a[:2] for a in writes(runner)])
+
+    def test_try_failed_later_revision_refuses(self):
+        r = base_responses()
+        r[("helm", "status")] = status("failed", 3)
+        code, runner, out = self.run_cli(SAP, r)
+        self.assertEqual(code, 1)
+        self.assertEqual(writes(runner), [])
+
+    def test_pending_release_refuses_with_hint(self):
+        r = base_responses()
+        r[("helm", "status")] = status("pending-install", 1)
+        code, runner, out = self.run_cli(SAP, r)
+        self.assertEqual(code, 1)
+        self.assertIn("pending-install", out)
+        self.assertIn("helm rollback", out)
+        self.assertEqual(writes(runner), [])
+
+    def test_interrupt_during_helm_names_the_release_state(self):
+        r = base_responses()
+        r[("helm", "upgrade")] = KeyboardInterrupt()
+        code, runner, out = self.run_cli(SAP, r)
+        self.assertEqual(code, 130)
+        self.assertIn("helm status ods -n openshell-system", out)
+        self.assertNotIn("nothing changed", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_interrupt_before_writes_changes_nothing(self):
+        self.deployments.side_effect = KeyboardInterrupt()
+        code, runner, out = self.run_cli(SAP)
+        self.assertEqual(code, 130)
+        self.assertIn("aborted, nothing changed", out)
         self.assertEqual(writes(runner), [])
 
     def test_eof_during_questions_changes_nothing(self):
@@ -172,7 +216,7 @@ class TryTests(FlowTestCase):
     def test_answers_context_mismatch_refuses(self):
         code, runner, out = self.run_cli(dict(SAP, context="shoot--kyma--c-" + "1" * 7))
         self.assertEqual(code, 2)
-        self.assertIn("answers file is for context shoot--…--c-11…, current is shoot--…--c-00…", out)
+        self.assertIn("answers file is for context …c-11…, current is …c-00…", out)
         self.assertEqual(writes(runner), [])
 
     def test_answers_without_context_refuses(self):
@@ -205,6 +249,7 @@ class TeamTests(FlowTestCase):
                                    _deployments=DEPLOYMENTS), "ods")
         r = base_responses()
         r[("helm", "get", "values")] = CommandResult(0, json.dumps(live), "")
+        r[("helm", "status")] = status("deployed", 1)
         r[("kubectl", "get", "gateways.networking.istio.io")] = CommandResult(0, json.dumps(
             {"spec": {"servers": [{"hosts": ["*." + DOMAIN]}]}}), "")
         r[("kubectl", "get", "authorizationpolicies.security.istio.io")] = CommandResult(
@@ -212,6 +257,14 @@ class TeamTests(FlowTestCase):
         r[("kubectl", "get", "sandboxes.agents.x-k8s.io")] = CommandResult(0, json.dumps(
             {"items": [{"metadata": {"name": n}} for n in sandboxes]}), "")
         return r, live
+
+    def test_team_pending_release_refuses(self):
+        r, _ = self.team_responses()
+        r[("helm", "status")] = status("pending-upgrade", 2)
+        code, runner, out = self.run_cli(TEAM, r, argv=["--stage", "team"])
+        self.assertEqual(code, 1)
+        self.assertIn("helm rollback", out)
+        self.assertEqual(writes(runner), [])
 
     def test_team_stage_without_release_refuses(self):
         code, runner, out = self.run_cli(TEAM, argv=["--stage", "team"])

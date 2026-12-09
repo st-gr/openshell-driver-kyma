@@ -5,7 +5,7 @@ import re
 
 from openshell_kyma_setup import aicore
 from openshell_kyma_setup.errors import SetupError
-from openshell_kyma_setup.mask import mask
+from openshell_kyma_setup.mask import mask, mask_context
 from openshell_kyma_setup.prompts import Question
 
 _LABEL = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
@@ -47,7 +47,7 @@ def _non_empty(value):
 
 def _common(answers):
     return [
-        Question("context_ok", "Use the cluster of kube context %s?" % mask(answers.get("context", "")),
+        Question("context_ok", "Use the cluster of kube context %s?" % mask_context(answers.get("context", "")),
                  kind="yesno", default=False),
         Question("namespace", "Namespace", default="openshell-system", validate=_label(63)),
         Question("release", "Helm release name", default="ods", validate=_label(53)),

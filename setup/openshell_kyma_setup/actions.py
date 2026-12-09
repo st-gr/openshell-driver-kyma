@@ -20,10 +20,14 @@ AGENT_SANDBOX_URL = ("https://github.com/kubernetes-sigs/agent-sandbox/releases/
                      "v0.5.2/sandbox.yaml")
 AGENT_SANDBOX_SHA256 = "230ee446d6035f631577e1c6b857f6973a8f09a0a853675d3cc34ebfe47abd6b"
 _PSA = ("enforce", "audit", "warn")
+# Server-side apply: unlike client-side apply it keeps no last-applied-configuration
+# annotation, which would hold a copy of every Secret value.
+APPLY = ["kubectl", "apply", "--server-side", "--force-conflicts",
+         "--field-manager=openshell-kyma-setup", "-f", "-"]
 
 
 def _apply(runner, manifest, note):
-    runner.run(["kubectl", "apply", "-f", "-"], stdin=json.dumps(manifest).encode(), note=note)
+    runner.run(APPLY, stdin=json.dumps(manifest).encode(), note=note)
 
 
 def ensure_namespace(runner, namespace):
@@ -48,7 +52,7 @@ def install_agent_sandbox(runner, fetch=_urlopen_bytes):
     body = fetch(AGENT_SANDBOX_URL)
     if hashlib.sha256(body).hexdigest() != AGENT_SANDBOX_SHA256:
         raise SetupError("agent-sandbox manifest checksum mismatch; refusing to apply")
-    runner.run(["kubectl", "apply", "-f", "-"], stdin=body, note="agent-sandbox v0.5.2 manifest")
+    runner.run(APPLY, stdin=body, note="agent-sandbox v0.5.2 manifest")
     runner.run(["kubectl", "-n", "agent-sandbox-system", "rollout", "status",
                 "deployment/agent-sandbox-controller", "--timeout=120s"])
 

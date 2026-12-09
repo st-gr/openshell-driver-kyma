@@ -32,6 +32,14 @@ def release_values(runner, namespace, release):
     return json.loads(result.stdout or "null") or {}
 
 
+def release_status(runner, namespace, release):
+    """(status, revision) of the release, e.g. ("deployed", 3); None when there is none."""
+    data = _json(runner, ["helm", "status", release, "-n", namespace, "-o", "json"])
+    if data is None:
+        return None
+    return ((data.get("info") or {}).get("status") or "unknown", int(data.get("version") or 0))
+
+
 def agent_sandbox_installed(runner):
     return runner.run(["kubectl", "get", "crd", "sandboxes.agents.x-k8s.io"],
                       check=False).code == 0
