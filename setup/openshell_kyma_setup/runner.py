@@ -15,10 +15,11 @@ class Runner:
     def __init__(self, out=sys.stdout):
         self.out = out
 
-    def run(self, argv, stdin=None, check=True, show=True):
-        """Run argv. stdin (bytes) is passed through and never printed."""
+    def run(self, argv, stdin=None, check=True, show=True, note=None):
+        """Run argv. stdin (bytes) is passed through and never printed; note says what it holds."""
         if show:
-            print("$ " + mask(shlex.join(argv)), file=self.out, flush=True)
+            line = "$ " + mask(shlex.join(argv)) + ("  # " + mask(note) if note else "")
+            print(line, file=self.out, flush=True)
         result = self._execute(argv, stdin)
         if check and result.code != 0:
             tail = "\n".join(result.stderr.strip().splitlines()[-5:])

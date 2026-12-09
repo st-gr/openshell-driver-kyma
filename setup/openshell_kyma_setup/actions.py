@@ -22,20 +22,21 @@ AGENT_SANDBOX_SHA256 = "230ee446d6035f631577e1c6b857f6973a8f09a0a853675d3cc34ebf
 _PSA = ("enforce", "audit", "warn")
 
 
-def _apply(runner, manifest):
-    runner.run(["kubectl", "apply", "-f", "-"], stdin=json.dumps(manifest).encode())
+def _apply(runner, manifest, note):
+    runner.run(["kubectl", "apply", "-f", "-"], stdin=json.dumps(manifest).encode(), note=note)
 
 
 def ensure_namespace(runner, namespace):
     labels = {"pod-security.kubernetes.io/%s" % mode: "privileged" for mode in _PSA}
     _apply(runner, {"apiVersion": "v1", "kind": "Namespace",
-                    "metadata": {"name": namespace, "labels": labels}})
+                    "metadata": {"name": namespace, "labels": labels}}, "Namespace " + namespace)
 
 
 def apply_secret(runner, namespace, name, data):
     _apply(runner, {"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
                     "metadata": {"name": name, "namespace": namespace},
-                    "data": {k: base64.b64encode(v).decode() for k, v in data.items()}})
+                    "data": {k: base64.b64encode(v).decode() for k, v in data.items()}},
+           "Secret %s/%s (value not shown)" % (namespace, name))
 
 
 def _urlopen_bytes(url):
@@ -47,12 +48,12 @@ def install_agent_sandbox(runner, fetch=_urlopen_bytes):
     body = fetch(AGENT_SANDBOX_URL)
     if hashlib.sha256(body).hexdigest() != AGENT_SANDBOX_SHA256:
         raise SetupError("agent-sandbox manifest checksum mismatch; refusing to apply")
-    runner.run(["kubectl", "apply", "-f", "-"], stdin=body)
+    runner.run(["kubectl", "apply", "-f", "-"], stdin=body, note="agent-sandbox v0.5.2 manifest")
     runner.run(["kubectl", "-n", "agent-sandbox-system", "rollout", "status",
                 "deployment/agent-sandbox-controller", "--timeout=120s"])
 
 
-def _write_private(path, text):
+def write_private(path, text):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
@@ -70,7 +71,7 @@ def write_values(path, data):
             if f.read() != text:
                 shutil.copyfile(path, path + ".previous")
                 os.chmod(path + ".previous", 0o600)
-    _write_private(path, text)
+    write_private(path, text)
 
 
 def install_command(release, namespace, values_path, version):
@@ -107,7 +108,7 @@ _README = """Rendered for review by openshell-kyma-setup. Nothing was installed.
 
 Chart:   {chart} version {version}
 Values:  {values}
-
+{secrets}
 To install exactly this, run:
 
   {command}
@@ -120,7 +121,7 @@ generated keys across upgrades, which a plain apply does not.
 """
 
 
-def render(runner, release, namespace, values_path, version, out_dir):
+def render(runner, release, namespace, values_path, version, out_dir, needs_secrets=()):
     """helm template into out_dir, one numbered file per kind; returns the written paths."""
     text = runner.run(["helm", "template", release, CHART_REF, "--version", version,
                        "-n", namespace, "-f", values_path]).stdout
@@ -138,11 +139,16 @@ def render(runner, release, namespace, values_path, version, out_dir):
     written = []
     for number, (kind, docs) in enumerate(kinds.items(), start=1):
         path = os.path.join(out_dir, "%02d-%s.yaml" % (number, kind.lower()))
-        _write_private(path, "".join("---\n" + d for d in docs))
+        write_private(path, "".join("---\n" + d for d in docs))
         written.append(path)
     readme = os.path.join(out_dir, "README.txt")
     command = shlex.join(install_command(release, namespace, values_path, version))
-    _write_private(readme, _README.format(chart=CHART_REF, version=version, values=values_path,
-                                          command=command))
+    secrets = ""
+    if needs_secrets:
+        secrets = ("Secrets: %s (in %s; they must exist before the install; running the\n"
+                   "         setup script again with Install creates them)\n"
+                   % (", ".join(needs_secrets), namespace))
+    write_private(readme, _README.format(chart=CHART_REF, version=version, values=values_path,
+                                         secrets=secrets, command=command))
     written.append(readme)
     return written

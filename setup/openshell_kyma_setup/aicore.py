@@ -55,6 +55,7 @@ def _call(request, what, timeout):
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read()
     except urllib.error.HTTPError as e:
+        e.close()
         raise SetupError("SAP AI Core answered %d to %s" % (e.code, what)) from None
     except (urllib.error.URLError, OSError) as e:
         reason = getattr(e, "reason", e)

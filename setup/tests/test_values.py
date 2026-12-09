@@ -128,6 +128,10 @@ class StageBTests(unittest.TestCase):
                          ["ANTHROPIC_BASE_URL=" + BRIDGE, "ANTHROPIC_MODEL=claude-opus-4.8"])
         self.assertEqual(got["bedrockBridge"], live["bedrockBridge"])
 
+    def test_stage_b_host_label(self):
+        got = values.stage_b(values.stage_a(SAP_ANSWERS, "ods"), dict(TEAM_ANSWERS, host="team"))
+        self.assertEqual(got["gatewayIngress"]["host"], "team.c-0000000.kyma.ondemand.com")
+
     def test_stage_b_auth_only(self):
         answers = dict(TEAM_ANSWERS, roles="auth-only")
         got = values.stage_b(values.stage_a(SAP_ANSWERS, "ods"), answers)

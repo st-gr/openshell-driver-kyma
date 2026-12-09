@@ -71,6 +71,14 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(manifest["metadata"], {"name": "ods-anthropic-key", "namespace": "ns"})
         self.assertEqual(base64.b64decode(manifest["data"]["api-key"]), SECRET)
 
+    def test_apply_names_what_it_applies(self):
+        r = fake()
+        actions.ensure_namespace(r, "ns")
+        actions.apply_secret(r, "ns", "ods-anthropic-key", {"api-key": SECRET})
+        printed = r.out.getvalue()
+        self.assertIn("$ kubectl apply -f -  # Namespace ns\n", printed)
+        self.assertIn("$ kubectl apply -f -  # Secret ns/ods-anthropic-key (value not shown)\n", printed)
+
     def test_ensure_namespace_labels(self):
         r = fake()
         actions.ensure_namespace(r, "openshell-system")

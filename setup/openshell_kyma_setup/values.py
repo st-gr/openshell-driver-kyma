@@ -113,7 +113,8 @@ def stage_b(live, answers):
                      "userRole": answers["user_group"]})
     gateway["oidc"] = oidc
     data.setdefault("gatewayIngress", {}).update({
-        "enabled": True, "domain": answers["domain"], "host": answers["host"],
+        "enabled": True, "domain": answers["domain"],
+        "host": "%s.%s" % (answers["host"], answers["domain"]) if answers["host"] else "",
         "policyAction": answers["policy_action"], "allowedCidrs": list(answers["allowed_cidrs"]),
     })
     data["inferenceProvider"]["enabled"] = False

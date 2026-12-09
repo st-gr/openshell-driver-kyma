@@ -7,3 +7,7 @@ class SetupError(Exception):
 
 class Aborted(SetupError):
     """The user stopped the script before anything changed."""
+
+
+class ContextMismatch(SetupError):
+    """An answers file names another kube context than the current one."""
