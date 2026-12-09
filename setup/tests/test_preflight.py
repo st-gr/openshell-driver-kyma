@@ -56,7 +56,16 @@ class PreflightTests(unittest.TestCase):
         with self.assertRaises(SetupError) as ctx:
             preflight.check(FakeRunner(r, out=io.StringIO()))
         self.assertEqual(str(ctx.exception),
-                         "the cluster of context shoot--…--c-00… does not answer")
+                         "the cluster of context shoot--…--c-00… does not answer: dial tcp: i/o timeout")
+
+    def test_preflight_unreachable_reason_is_masked_first_line(self):
+        r = responses()
+        r[("kubectl", "get", "--raw", "/readyz")] = CommandResult(
+            1, "", "Unable to connect to https://api.c-0000000.kyma.ondemand.com: x509\nsecond line\n")
+        with self.assertRaises(SetupError) as ctx:
+            preflight.check(FakeRunner(r, out=io.StringIO()))
+        self.assertTrue(str(ctx.exception).endswith(
+            "does not answer: Unable to connect to https://api.c-00….kyma.ondemand.com: x509"))
 
 
 if __name__ == "__main__":

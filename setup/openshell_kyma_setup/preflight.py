@@ -24,6 +24,9 @@ def check(runner):
     context = current.stdout.strip()
     if current.code != 0 or not context:
         raise SetupError("no current kube context; point KUBECONFIG at your Kyma cluster's kubeconfig")
-    if runner.run(["kubectl", "get", "--raw", "/readyz"], check=False).code != 0:
-        raise SetupError("the cluster of context %s does not answer" % mask(context))
+    ready = runner.run(["kubectl", "get", "--raw", "/readyz"], check=False)
+    if ready.code != 0:
+        reason = (ready.stderr.strip().splitlines() or ["no reason given"])[0]
+        raise SetupError("the cluster of context %s does not answer: %s"
+                         % (mask(context), mask(reason)))
     return context
