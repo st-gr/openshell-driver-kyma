@@ -1507,7 +1507,7 @@ upgrade. To upgrade from 0.8.0 with only this section in front of you:
   and must never remove them. The chart's ClusterRole for `operator` gains
   `namespaces: ["get"]` (never `create`/`delete`) so that precondition check
   can read the namespace; see the new "Operator mode prerequisite" section of
-  `docs/internal/runbook-upstream-sync.md` for what the platform team must
+  the maintainers' upstream-sync runbook (kept outside the repository) for what the platform team must
   prepare — the PSA label and an `openshell-sandbox` ServiceAccount — before
   adding a namespace to `driver.operatorNamespaceAllowlist`.
 - **Added the `driver.workspaceMode` Helm value**, defaulting to `shared`.
@@ -1551,7 +1551,7 @@ upgrade. To upgrade from 0.8.0 with only this section in front of you:
   default co-locates every tenant's sandboxes in one namespace, which makes
   the exposure easier to hit than it may be for upstream's callers. See
   "`driver_config` volumes are operator-trust-level input" in
-  `docs/internal/runbook-upstream-sync.md`. **Gated off by default — see the
+  the maintainers' upstream-sync runbook (kept outside the repository). **Gated off by default — see the
   next entry.**
 - **Added `driver.driverConfigAllowVolumes`** (default `false`), passed as
   `--driver-config-allow-volumes`. Gates exactly the exposure described

@@ -4,7 +4,7 @@
 //!
 //! Upstream NVIDIA OpenShell's Kubernetes driver does all the compute work;
 //! this crate mirrors its option surface and wraps its gRPC service with a
-//! small Kyma layer. See `docs/superpowers/specs/2026-09-29-upstream-driver-parity-design.md`.
+//! small Kyma layer.
 
 pub mod config_updates;
 pub mod enrich;

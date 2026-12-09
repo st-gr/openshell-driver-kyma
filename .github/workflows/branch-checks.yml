@@ -142,7 +142,7 @@ jobs:
   # weekly run. It installs the chart's own pinned images and the CLI of its
   # upstream.version, so it tests the image set the chart ships; the weekly
   # upstream-sync is what moves those pins. See
-  # docs/internal/runbook-upstream-sync.md.
+  # the maintainers' upstream-sync runbook (kept outside the repository).
   interop:
     name: interop smoke
     uses: ./.github/workflows/interop-smoke.yml
