@@ -31,10 +31,11 @@ PLACEHOLDER_LABELS = frozenset(
     {"c-0000000", "your-cluster-id", "my-tenant", "your-tenant", "tenant", "example", "*"}
 )
 
-_LABEL = r"[A-Za-z0-9<>*_-]+"
+_LABEL = r"[A-Za-z0-9<>*_${}-]+"
 _KYMA_HOST = re.compile(r"(" + _LABEL + r")\.kyma\.ondemand\.com")
 _IAS_HOST = re.compile(
-    r"(" + _LABEL + r")\.(?:trial-accounts|accounts400|accounts)\.ondemand\.com"
+    r"(" + _LABEL + r")\."
+    r"(?:(?:trial-accounts|accounts400|accounts)\.ondemand\.com|accounts\.cloud\.sap)"
 )
 _SAP_AUTH_HOST = re.compile(
     r"(" + _LABEL + r")\.authentication\.[A-Za-z0-9-]+\.hana\.ondemand\.com"
@@ -47,10 +48,11 @@ _ANTHROPIC_KEY = re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")
 _GITHUB_TOKEN = re.compile(r"gh[po]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}")
 _AWS_KEY_ID = re.compile(r"AKIA[0-9A-Z]{16}")
 _PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
-_CLIENT_SECRET = re.compile(r'"clientsecret"\s*:\s*"[^"<]{8,}"', re.IGNORECASE)
+_CLIENT_SECRET = re.compile(
+    r"""client[_-]?secret["']?\s*[:=]\s*["']?(?![<$])[^\s"',]{8,}""", re.IGNORECASE
+)
 _IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
 
-_ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net")
 _ALLOWED_NETS = tuple(
     ipaddress.ip_network(n)
     for n in (
@@ -69,7 +71,11 @@ _STRICT_NETS = tuple(ipaddress.ip_network(n) for n in ("127.0.0.0/8", "203.0.113
 
 
 def _is_placeholder(label: str) -> bool:
-    return label in PLACEHOLDER_LABELS or (label.startswith("<") and label.endswith(">"))
+    return (
+        label in PLACEHOLDER_LABELS
+        or (label.startswith("<") and label.endswith(">"))
+        or label.startswith("$")
+    )
 
 
 def _host_rule(pattern: "re.Pattern", rule: str, first_label: bool = False):
@@ -97,9 +103,9 @@ def _not_placeholder_id(value: str) -> bool:
 
 def _foreign_email(value: str) -> bool:
     lower = value.lower()
-    if lower.endswith("@users.noreply.github.com") or lower == "noreply@anthropic.com":
+    if lower.endswith("@users.noreply.github.com") or lower in ("noreply@anthropic.com", "git@github.com"):
         return False
-    return lower.rsplit("@", 1)[1] not in _ALLOWED_EMAIL_DOMAINS
+    return lower.rsplit("@", 1)[1].split(".")[0] != "example"
 
 
 def _ipv4_rule(nets: Tuple) -> Callable[[str], List[str]]:
@@ -218,6 +224,19 @@ def list_files(root: str, scope: Sequence[str]) -> List[str]:
     return sorted({p for p in out.decode("utf-8", "surrogateescape").split("\0") if p})
 
 
+def _repository_top() -> str:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        raise GateError("not inside a git repository; pass --root") from None
+    return out.decode("utf-8", "surrogateescape").strip()
+
+
 def _read_text(path: str) -> Optional[str]:
     try:
         with open(path, "rb") as fh:
@@ -226,24 +245,28 @@ def _read_text(path: str) -> Optional[str]:
         return None
     if b"\0" in data[:8192]:
         return None
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+    # Text in another encoding is still scanned: the rules match ASCII only.
+    return data.decode("utf-8", errors="replace")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fail when a cluster id, tenant host, email, key or secret reaches a published path."
     )
-    parser.add_argument("--root", default=".", help="repository root (default: current directory)")
+    parser.add_argument("--root", help="repository root (default: the top of the current git repository)")
     parser.add_argument("--map", action="append", help="redaction map JSON (repeatable)")
     parser.add_argument("paths", nargs="*", help="paths to scan (default: the published paths)")
     args = parser.parse_args(argv)
 
-    root = args.root
-    maps = args.map if args.map else [os.path.join(root, m) for m in DEFAULT_MAPS]
     try:
+        root = args.root or _repository_top()
+        for path in args.paths:
+            if not os.path.exists(os.path.join(root, path)):
+                raise GateError(path + ": no such path")
+        for path in args.map or ():
+            if not os.path.isfile(path):
+                raise GateError(os.path.basename(path) + ": no such file")
+        maps = args.map if args.map else [os.path.join(root, m) for m in DEFAULT_MAPS]
         redactions = load_redactions(maps)
         files = list_files(root, args.paths or DEFAULT_SCOPE)
     except GateError as err:

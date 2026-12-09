@@ -162,6 +162,36 @@ class RuleTests(unittest.TestCase):
             scan_text("a.cast", "127.0.0.1 203.0.113.9", {}, strict_ip=True), []
         )
 
+    def test_client_secret_yaml_and_env_forms(self):
+        for text in (
+            "clientsecret: abcdefgh12345678xyz",
+            'clientSecret: "abcdefgh12345678"',
+            '"client_secret": "abcdefgh12345678"',
+            "CLIENT_SECRET=abcdefgh12345678",
+        ):
+            self.assertEqual(rules(scan_text("v.yaml", text, {})), ["client-secret"], text[:14])
+        for text in ('clientSecret: "${CLIENT_SECRET}"', "clientSecretRef: my-secret", "clientSecret: false"):
+            self.assertEqual(scan_text("v.yaml", text, {}), [], text[:14])
+
+    def test_ias_tenant_host_cloud_sap(self):
+        self.assertEqual(rules(scan_text("d.md", "acme.accounts.cloud.sap", {})), ["ias-tenant-host"])
+        self.assertEqual(scan_text("d.md", "<tenant>.accounts.cloud.sap", {}), [])
+
+    def test_email_allows_example_any_tld_and_git_ssh(self):
+        self.assertEqual(
+            scan_text("d.md", "jane@example.de and git@github.com:owner/repo.git", {}), []
+        )
+
+    def test_shell_variable_labels_are_placeholders(self):
+        self.assertEqual(
+            scan_text(
+                "d.md",
+                "api.$CLUSTER_ID.kyma.ondemand.com https://${TENANT}.accounts.ondemand.com",
+                {},
+            ),
+            [],
+        )
+
     def test_redaction_map(self):
         self.assertEqual(
             scan_text("d.md", "Real-Tenant here", {"real-tenant": "demo"}),
@@ -247,11 +277,42 @@ class CliTests(unittest.TestCase):
         self.assertIn("docs/a.md:1: redaction-map (should show: demo)", out)
         self.assertNotIn("real-secret-value", out + err)
 
-    def test_binary_and_non_utf8_files_are_skipped(self):
+    def test_binary_files_are_skipped_for_content(self):
         self.write("docs/img.png", b"\x89PNG\x00\x00 c-1234abc")
-        self.write("docs/latin.md", "caf\u00e9 c-1234abc\n".encode("latin-1"))
         code, out, _ = self.run_gate()
         self.assertEqual(code, 0, out)
+
+    def test_non_utf8_text_is_still_scanned(self):
+        self.write("docs/latin.md", "caf\u00e9 c-1234abc\n".encode("latin-1"))
+        code, out, _ = self.run_gate()
+        self.assertEqual(code, 1)
+        self.assertIn("docs/latin.md:1: cluster-id", out)
+
+    def test_root_defaults_to_repository_top(self):
+        self.write("docs/a.md", "c-1234abc\n")
+        os.makedirs(os.path.join(self.root, "docs", "sub"))
+        cwd = os.getcwd()
+        os.chdir(os.path.join(self.root, "docs", "sub"))
+        try:
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = check_leaks.main([])
+        finally:
+            os.chdir(cwd)
+        self.assertEqual(code, 1, err.getvalue())
+        self.assertIn("docs/a.md:1: cluster-id", out.getvalue())
+
+    def test_explicit_missing_path_exits_2(self):
+        self.write("README.md", "hello\n")
+        code, out, err = self.run_gate("doc")
+        self.assertEqual(code, 2)
+        self.assertEqual(err.strip(), "doc: no such path")
+
+    def test_explicit_missing_map_exits_2(self):
+        self.write("README.md", "hello\n")
+        code, out, err = self.run_gate("--map", os.path.join(self.root, "nomap.json"))
+        self.assertEqual(code, 2)
+        self.assertEqual(err.strip(), "nomap.json: no such file")
 
     def test_missing_scope_paths_are_ignored(self):
         self.write("README.md", "hello\n")
