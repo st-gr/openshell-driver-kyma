@@ -1,0 +1,39 @@
+name: setup-script
+on:
+  pull_request:
+    paths:
+      - "setup/**"
+      - "deploy/helm/**"
+      - ".github/workflows/setup-script.yml"
+  push:
+    branches: [main]
+    paths:
+      - "setup/**"
+      - "deploy/helm/**"
+      - ".github/workflows/setup-script.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup-script:
+    name: setup script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The values tests render the chart with helm when it is on PATH.
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.0
+
+      - name: Setup script tests
+        run: python3 -m unittest discover -s setup/tests -t setup -v
+
+      # macOS ships Python 3.9: the script's floor.
+      - name: Setup script tests on Python 3.9
+        run: docker run --rm -v "$PWD":/w -w /w python:3.9-slim python -m unittest discover -s setup/tests -t setup -v

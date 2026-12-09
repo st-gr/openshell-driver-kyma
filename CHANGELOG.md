@@ -15,6 +15,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `CHANGELOG.md`). It prints `path:line: rule`, never the value. CI runs it, with
   its tests on the runner's Python and on Python 3.9, as the `leak gate` job next to
   gitleaks. See CONTRIBUTING.md.
+- **Setup script.** `openshell-kyma-setup.pyz`, a release asset with its
+  `.sha256`, installs OpenShell on SAP BTP, Kyma runtime in two stages: `try`
+  (port-forward, no login; SAP AI Core through the bridge or an Anthropic API
+  key) and `team` (IAS login, TLS and a public ingress on the same release).
+  It asks with defaults, shows every answer for review, prints each `kubectl`
+  and `helm` call before running it, never prints a secret, and can render the
+  chart into a folder for review instead (`--render DIR`). `--answers FILE`
+  runs it without questions. Python 3.9 or newer, standard library only;
+  source in `setup/`, tested in CI on Python 3.9.
 
 ### Removed
 
