@@ -6,6 +6,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Leak gate.** `scripts/check-leaks.py` fails when a cluster id or host, an
+  SAP tenant, auth or AI Core host, an SAP AI Core deployment id, a foreign email
+  address, a key, a client secret or a public IP address reaches the published
+  paths (`docs/`, `screencast/`, `setup/`, `deploy/helm/`, `README.md`,
+  `CHANGELOG.md`). It prints `path:line: rule`, never the value. CI runs it, with
+  its tests on the runner's Python and on Python 3.9, as the `leak gate` job next to
+  gitleaks. See CONTRIBUTING.md.
+
+### Removed
+
+- The internal working documents (upstream PR drafts, maintainer runbooks, design
+  specs and plans) are no longer in the repository; references to them are
+  reworded.
+
 ## [0.17.0] — 2026-12-13
 
 ### Changed
