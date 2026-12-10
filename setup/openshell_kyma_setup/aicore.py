@@ -50,6 +50,24 @@ def model_id_for(sap_model):
     return sap_model[len("anthropic--"):] if sap_model.startswith("anthropic--") else sap_model
 
 
+_FAMILIES = ("opus", "sonnet", "haiku")
+
+
+def preference_key(deployment):
+    """Sort key: opus before sonnet before haiku before anything else, newest version first."""
+    match = re.match(r"^claude-([a-z]+)-([0-9][0-9.]*)$", deployment.model_id)
+    if not match or match.group(1) not in _FAMILIES:
+        return (len(_FAMILIES), (), deployment.model_id)
+    parts = [int(part) for part in match.group(2).split(".") if part][:3]
+    version = tuple(-part for part in parts + [0] * (3 - len(parts)))  # 4 == 4.0.0 < 4.8
+    return (_FAMILIES.index(match.group(1)), version, deployment.model_id)
+
+
+def preferred(deployments):
+    """The default model: the newest Opus, else the newest Sonnet, else the newest Haiku."""
+    return min(deployments, key=preference_key)
+
+
 def _call(request, what, timeout):
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:

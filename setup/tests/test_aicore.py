@@ -83,6 +83,17 @@ class AiCoreTests(unittest.TestCase):
         self.assertEqual(aicore.model_id_for("anthropic--claude-3-haiku"), "claude-haiku-3")
         self.assertEqual(aicore.model_id_for("anthropic--something-new"), "something-new")
 
+    def test_preferred_picks_newest_opus(self):
+        names = ["anthropic--claude-3-haiku", "anthropic--claude-4.5-haiku", "anthropic--claude-4-opus",
+                 "anthropic--claude-4.5-opus", "anthropic--claude-4.8-opus", "anthropic--claude-4.7-opus",
+                 "anthropic--claude-4-sonnet", "anthropic--claude-4.6-sonnet", "anthropic--other"]
+        deps = sorted((Deployment("d%d" % i, n, aicore.model_id_for(n)) for i, n in enumerate(names)),
+                      key=lambda d: d.model_id)
+        self.assertEqual(aicore.preferred(deps).model_id, "claude-opus-4.8")
+        no_opus = [d for d in deps if "opus" not in d.model_id]
+        self.assertEqual(aicore.preferred(no_opus).model_id, "claude-sonnet-4.6")
+        self.assertEqual(aicore.preferred([d for d in deps if d.model_id == "other"]).model_id, "other")
+
     def test_load_service_key_ok(self):
         path = self._write({"clientid": "cid", "clientsecret": CS, "url": "https://auth.example",
                             "serviceurls": {"AI_API_URL": "https://api.example"}})

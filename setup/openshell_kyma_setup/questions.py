@@ -85,9 +85,9 @@ def try_questions(answers):
         qs.append(Question("resource_group", "SAP AI Core resource group", default="default",
                            validate=_non_empty))
         if "service_key_file" in answers and "resource_group" in answers:
-            found = _deployments(answers)
+            found = sorted(_deployments(answers), key=aicore.preference_key)
             qs.append(Question("models", "Models (the first is the default)", kind="multi",
-                               default=[found[0].model_id],
+                               default=[aicore.preferred(found).model_id],
                                options=[(d.model_id, "%s (%s)" % (d.model_id, d.sap_model))
                                         for d in found]))
     elif answers.get("model_source") == "anthropic":
