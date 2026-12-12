@@ -1,3 +1,8 @@
+---
+title: Production deployment
+description: The production runbook with OIDC login, remote access through the Kyma ingress and pinned images.
+---
+
 # Production deployment
 
 This runbook is for operators going beyond the in-cluster /

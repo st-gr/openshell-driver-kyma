@@ -1,3 +1,8 @@
+---
+title: Istio considerations
+description: How the chart and its sandboxes behave with Kyma's Istio module.
+---
+
 # Istio considerations
 
 Kyma's Istio module is enabled by default. Sandbox workload pods never get an

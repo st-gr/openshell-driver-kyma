@@ -1,3 +1,8 @@
+---
+title: Working with sandboxes
+description: Create a Claude sandbox, upload a file, run inference, download the result and tear down.
+---
+
 # End-to-end walkthrough: Kyma → sandboxed Claude → upload → infer → download → teardown
 
 This is the canonical hands-on guide. It takes a clean Kyma cluster

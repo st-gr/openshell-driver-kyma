@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OpenShell on Kyma">
+  <rect width="64" height="64" rx="14" fill="#0F766E"/>
+  <path d="M17 13 L31 23.5 L17 34" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M10 47 q7 -9 14 0 t14 0 t14 0" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

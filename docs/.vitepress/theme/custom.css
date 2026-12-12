@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The site's own palette: teal, after Kyma (Greek for wave). System fonts only. */
+:root {
+  --vp-c-brand-1: #0F766E;
+  --vp-c-brand-2: #115E59;
+  --vp-c-brand-3: #0F766E;
+  --vp-c-brand-soft: #E6F6F4;
+  --vp-button-brand-bg: #0F766E;
+  --vp-button-brand-hover-bg: #115E59;
+  --vp-button-brand-active-bg: #115E59;
+  --okyma-gradient: linear-gradient(120deg, #0F766E 30%, #2DD4BF);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: var(--okyma-gradient);
+}
+
+.dark {
+  --vp-c-brand-1: #2DD4BF;
+  --vp-c-brand-2: #5EEAD4;
+  --vp-c-brand-3: #14B8A6;
+  --vp-c-brand-soft: rgba(45, 212, 191, 0.14);
+  --vp-button-brand-bg: #0F766E;
+  --vp-button-brand-hover-bg: #115E59;
+  --vp-button-brand-active-bg: #115E59;
+}

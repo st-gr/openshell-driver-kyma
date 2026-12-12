@@ -1,3 +1,8 @@
+---
+title: The API from code
+description: Use the OpenShell gateway API from your own code, with a verified Python sample.
+---
+
 # Programmatic OpenShell API usage
 
 > **Written for upstream OpenShell v0.1.12 / chart 0.17.0.** The Python sample
@@ -84,7 +89,7 @@ only the user role must be a member of the workspace, or the gateway answers
 
 The gateway runs next to the driver in the chart's pod. It is reachable over
 the network only with `gateway.enabled=true` and `gatewayService.enabled=true`.
-Both default to `false`; [`values.example.yaml`](../deploy/helm/openshell-driver-kyma/values.example.yaml)
+Both default to `false`; [`values.example.yaml`](https://github.com/st-gr/openshell-driver-kyma/blob/main/deploy/helm/openshell-driver-kyma/values.example.yaml)
 sets them. The Service is named after the release:
 `<release>-openshell-driver-kyma`, gRPC on port `8080` (`gateway.grpcPort`).
 

@@ -1,3 +1,8 @@
+---
+title: Cloud Connector
+description: Route OpenShell CLI traffic to the Kyma gateway over the corporate VPN through SAP Cloud Connector.
+---
+
 # Routing OpenShell CLI traffic through SAP Cloud Connector
 
 This runbook is for an SAP Basis team configuring SAP Cloud Connector

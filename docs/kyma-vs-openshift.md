@@ -1,3 +1,8 @@
+---
+title: Kyma vs OpenShift
+description: How this driver differs from the OpenShift driver it was modelled on.
+---
+
 # Kyma vs OpenShift — what differs in this driver
 
 The OpenShift driver

@@ -1,3 +1,8 @@
+---
+title: gRPC without the CLI
+description: Call the OpenShell gateway's gRPC API directly, without the openshell CLI.
+---
+
 # Calling the gateway directly — without the `openshell` CLI
 
 The in-pod gateway deployed by this chart (`gateway.enabled=true` and
@@ -196,8 +201,8 @@ and its subject must be a member of the workspace
 See [`sap-ias-setup.md`](sap-ias-setup.md) for a verified IAS setup.
 
 When `gateway.tls.enabled` is on, drop `-plaintext`. When mTLS is on,
-also pass `-cert <client.crt> -key <client.key>` (and `-cacert
-<ca.crt>` if you didn't trust the chart's self-signed CA OS-wide).
+also pass `-cert <client.crt> -key <client.key>` (and
+`-cacert <ca.crt>` if you didn't trust the chart's self-signed CA OS-wide).
 
 Remotely, through `gatewayIngress`, the gateway presents a public certificate
 and needs only the token. Drop `-plaintext`, `-cert` and `-key` (mTLS does not

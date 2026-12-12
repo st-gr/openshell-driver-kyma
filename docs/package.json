@@ -10,5 +10,8 @@
     "preview": "vitepress preview",
     "test": "node --test scripts/*.test.mjs",
     "check": "npm test && node scripts/check-links.mjs && node scripts/check-titles.mjs && node scripts/check-mustache.mjs && node scripts/check-setup-flags.mjs && npm run build"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
   }
 }

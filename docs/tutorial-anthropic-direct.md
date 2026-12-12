@@ -1,3 +1,8 @@
+---
+title: Tutorial with a direct Anthropic endpoint
+description: Fifteen minutes from an empty Kyma cluster to Claude in a sandbox, with one Anthropic-shaped endpoint.
+---
+
 # Tutorial: OpenShell on Kyma with a direct Anthropic endpoint
 
 End-to-end walkthrough for the simplest useful shape: one Kyma cluster,

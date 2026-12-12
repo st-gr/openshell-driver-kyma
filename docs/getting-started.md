@@ -1,3 +1,8 @@
+---
+title: Getting started without the script
+description: The manual Helm install from a clean Kyma cluster to Claude in a sandbox.
+---
+
 # Getting started: from "I have a Kyma cluster" to "I'm running Claude in a sandbox"
 
 This is the canonical walkthrough — four steps from a clean Kyma cluster
@@ -450,6 +455,6 @@ the hook, or enable persistence.
 
 **Sandboxes from before an upgrade to 0.9.0 do not come up.** A sandbox
 created by 0.8.0 cannot bootstrap on the new runtime. Delete it
-(`openshell sandbox delete <name>`, or `kubectl -n "$NS" delete sandbox
-<name>` if the gateway no longer finds it) and create it again. The CHANGELOG
+(`openshell sandbox delete <name>`, or `kubectl -n "$NS" delete
+sandbox <name>` if the gateway no longer finds it) and create it again. The CHANGELOG
 lists the upgrade steps.

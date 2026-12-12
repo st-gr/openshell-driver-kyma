@@ -1,3 +1,8 @@
+---
+title: Install the CLI
+description: Install the openshell CLI on macOS, Linux, or Windows through WSL2.
+---
+
 # Installing the OpenShell CLI
 
 The `openshell` CLI is the user-facing client for any OpenShell gateway,
