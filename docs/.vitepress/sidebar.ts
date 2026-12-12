@@ -4,7 +4,8 @@ import type { DefaultTheme } from 'vitepress';
 export const nav: DefaultTheme.NavItem[] = [
   { text: 'Get started', link: '/what-is-this' },
   { text: 'Deploy', link: '/production-deployment' },
-  { text: 'Reference', link: '/grpc-without-cli' }
+  { text: 'Reference', link: '/configuration' },
+  { text: 'Videos', link: '/videos' }
 ];
 
 export const sidebar: DefaultTheme.Sidebar = [
@@ -35,6 +36,7 @@ export const sidebar: DefaultTheme.Sidebar = [
   {
     text: 'Reference',
     items: [
+      { text: 'Configuration', link: '/configuration' },
       { text: 'gRPC without the CLI', link: '/grpc-without-cli' },
       { text: 'The API from code', link: '/openshell-api-programmatic-usage' },
       { text: 'Kyma vs OpenShift', link: '/kyma-vs-openshift' },

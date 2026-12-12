@@ -12,18 +12,26 @@ hero:
     alt: OpenShell on Kyma
   actions:
     - theme: brand
-      text: Install the CLI
-      link: /install-cli
+      text: Try it in 15 minutes
+      link: /try-it
     - theme: alt
       text: View on GitHub
       link: https://github.com/st-gr/openshell-driver-kyma
 features:
   - title: Claude on SAP AI Core models
     details: Sandboxes run Claude Code on the Claude models of your SAP AI Core service key, or on an Anthropic API key.
+    link: /try-it
+    linkText: Try it
   - title: Team login with SAP IAS
     details: A public gateway on the cluster's Kyma domain, users logging in with their IAS account, groups deciding who may do what.
+    link: /open-to-your-team
+    linkText: Open it to your team
   - title: Review before you deploy
     details: The script can write every manifest into a folder instead of installing, so an admin can read it first.
+    link: /review-before-deploy
+    linkText: Review what gets deployed
   - title: Upstream OpenShell, unchanged
     details: The driver runs upstream's Kubernetes driver as it is and adds only what Kyma needs.
+    link: /what-is-this
+    linkText: What this is
 ---

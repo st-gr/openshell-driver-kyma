@@ -52,7 +52,8 @@ anyway.
 
 ## What a reviewer looks for
 
-The chart's [`values.yaml`](https://github.com/st-gr/openshell-driver-kyma/blob/main/deploy/helm/openshell-driver-kyma/values.yaml)
+[Configuration](./configuration.md) lists the driver's options, and the chart's
+[`values.yaml`](https://github.com/st-gr/openshell-driver-kyma/blob/main/deploy/helm/openshell-driver-kyma/values.yaml)
 explains every value. The parts that need rights beyond the release's namespace:
 
 - the agent-sandbox controller (installed by the try stage when missing, not part
