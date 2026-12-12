@@ -3,10 +3,12 @@ import DefaultTheme from 'vitepress/theme';
 import { inBrowser } from 'vitepress';
 import type { Theme } from 'vitepress';
 import { movedTarget } from './moved.mjs';
+import Layout from './Layout.vue';
 import './custom.css';
 
 export default {
   extends: DefaultTheme,
+  Layout,
   enhanceApp({ router }) {
     if (!inBrowser) return;
     const base = import.meta.env.BASE_URL;

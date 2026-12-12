@@ -13,6 +13,7 @@
     "diagrams": "node scripts/render-diagrams.mjs"
   },
   "devDependencies": {
+    "asciinema-player": "3.19.0",
     "mermaid": "12.4.1",
     "puppeteer-core": "26.1.0",
     "vitepress": "^1.6.4"

@@ -60,7 +60,8 @@ export const casts = {
     { cmd: `openshell gateway add http://127.0.0.1:8090 --name ${RELEASE}-local`, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox create --name first --provider ${RELEASE}-anthropic \\\n  --from ghcr.io/st-gr/sandbox-claude:latest --detach`, timeoutMs: 300000, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox connect first`, timeoutMs: 300000, holdMs: 1000 },
-    { cmd: `claude -p "${PROMPT}"`, timeoutMs: 180000, holdMs: 4000 },
-    { cmd: 'exit', holdMs: 1500 }
+    // The recording ends on the answer: the recorder leaves the shells after it stops recording, and the player
+    // holds the last frame before it loops (HeroTerminal.vue).
+    { cmd: `claude -p "${PROMPT}"`, timeoutMs: 180000, holdMs: 1000 }
   ] }
 };

@@ -76,6 +76,15 @@ Chrome; set `CHROME_PATH` if it is elsewhere) and commit the source with both
 SVGs. `npm run check` fails when an SVG is missing or older than its source, or
 when a page holds a Mermaid block.
 
+The home page's terminal plays `screencast/videos/hero/casts/hero.cast`, recorded
+against a real cluster by the toolkit in `screencast/` (`npm test` there). The
+commands, and the teardown afterwards, are at the top of
+`screencast/videos/hero/casts.mjs`. A take installs release `demo` in namespace
+`openshell-demo`, so remove it before the next one. `redact-map.mjs` writes
+the redaction map from your kube context and service key; the recorder refuses
+to write a cast that still holds a mapped value, a key, a cluster host or an
+address. Run the leak gate with that map present before you push.
+
 ## Branch + PR conventions
 
 - Branches: `feat/<short-name>`, `fix/<short-name>`, `chore/<short-name>`,

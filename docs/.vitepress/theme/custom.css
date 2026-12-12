@@ -28,3 +28,26 @@
 html:not(.dark) img[src$="#gh-dark-mode-only"],
 html.dark img[src$="#gh-light-mode-only"] { display: none; }
 .vp-doc img[src*="-mode-only"] { display: block; max-width: 100%; height: auto; margin: 16px auto; }
+
+/* The home page's recorded terminal (HeroTerminal.vue): the site's teal on a dark terminal in both modes.
+   Two classes, so it wins over the player's own stylesheet, which loads after this one. */
+.ap-player.asciinema-player-theme-openshell {
+  --term-color-foreground: #E5E7EB;
+  --term-color-background: #0F1720;
+  --term-color-0: #1F2937;
+  --term-color-1: #F87171;
+  --term-color-2: #34D399;
+  --term-color-3: #FBBF24;
+  --term-color-4: #60A5FA;
+  --term-color-5: #C084FC;
+  --term-color-6: #2DD4BF;
+  --term-color-7: #D1D5DB;
+  --term-color-8: #6B7280;
+  --term-color-9: #FCA5A5;
+  --term-color-10: #6EE7B7;
+  --term-color-11: #FDE68A;
+  --term-color-12: #93C5FD;
+  --term-color-13: #D8B4FE;
+  --term-color-14: #5EEAD4;
+  --term-color-15: #FFFFFF;
+}
