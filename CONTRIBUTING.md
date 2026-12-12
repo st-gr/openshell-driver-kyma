@@ -55,6 +55,20 @@ allowlisting it. The screencast redaction maps (`redact.local.json`,
 `redact.extra.local.json`) hold real values, stay local and are gitignored.
 CI runs the same gate as the `leak gate` job.
 
+### Documentation site
+
+The pages in `docs/` are also a VitePress site. It needs Node.js 20 or newer (CI uses 22):
+
+```bash
+cd docs
+npm ci
+npm run dev                    # live preview at http://localhost:5173/openshell-driver-kyma/
+npm run check                  # before a PR: tests, links, titles, setup-script flags, build
+```
+
+`npm run check` is what the `Documentation site` workflow runs. The leak gate
+covers `docs/` as well; run it too.
+
 ## Branch + PR conventions
 
 - Branches: `feat/<short-name>`, `fix/<short-name>`, `chore/<short-name>`,

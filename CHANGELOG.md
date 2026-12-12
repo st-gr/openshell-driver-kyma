@@ -44,6 +44,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   chart into a folder for review instead (`--render DIR`). `--answers FILE`
   runs it without questions. Python 3.9 or newer, standard library only;
   source in `setup/`, tested in CI on Python 3.9.
+- **Documentation site.** The pages in `docs/` build into a VitePress site at
+  <https://st-gr.github.io/openshell-driver-kyma/>: what this is, the two stages
+  of the setup script, the manual install (the former getting-started page and
+  the tutorial with a direct Anthropic endpoint, now one page; old links
+  redirect), the deploy reference and the configuration reference, which leaves
+  the README. The `Documentation site` workflow checks and builds it on pull
+  requests; it publishes from `main` once the repository variable `DOCS_DEPLOY`
+  is `true`. The site's download link for the setup script works from the first
+  release that ships `openshell-kyma-setup.pyz`.
 - **`storageClass.preflight.enabled`** (upstream v0.1.11, off by default). On a fresh
   install whose gateway SQLite PVC names no `gateway.dbPersistence.storageClassName`,
   the install fails when the cluster has no default StorageClass, instead of leaving
