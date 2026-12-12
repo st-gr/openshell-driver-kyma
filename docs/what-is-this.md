@@ -17,33 +17,13 @@ enrichment (the Istio opt-out and Kagenti labels, plus configured sandbox
 environment) and Pod Security labels on managed-mode workspace namespaces. It is
 wire-compatible with the upstream OpenShell gateway, which runs in the same pod.
 
-```text
-openshell-gateway ── Unix domain socket ── openshell-driver-kyma (Rust, Tonic gRPC)
-                                                  │
-                                                  ├── upstream openshell-driver-kubernetes
-                                                  │     (every RPC: Sandbox CRs, supervisor pods,
-                                                  │      isolation, admission, workspace modes)
-                                                  └── Kyma layer
-                                                        (request labels and env,
-                                                         namespace PSA labels, /healthz /readyz)
-```
+![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](./diagrams/architecture-light.svg#gh-light-mode-only)
+![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](./diagrams/architecture-dark.svg#gh-dark-mode-only)
 
 ## The whole path
 
-```text
-openshell CLI (your machine)
-   │  stage A: kubectl port-forward
-   │  stage B: https://<host>.<your Kyma domain>, through Kyma's Istio ingress
-   ▼
-gateway pod: openshell-gateway + openshell-driver-kyma
-   │  Sandbox resources, run by the agent-sandbox controller
-   ▼
-one pair of pods per sandbox: supervisor + workload (Claude Code)
-   │  inference leaves through the supervisor, which adds the key
-   ▼
-Bedrock bridge in the cluster ──► SAP AI Core (your Claude deployments)
-   (or api.anthropic.com, with an Anthropic API key)
-```
+![The whole path: the openshell CLI reaches the gateway pod through a port-forward (stage A) or the Kyma Istio ingress (stage B); the gateway creates sandbox pods, whose supervisor sends inference to the Bedrock bridge and SAP AI Core, or to api.anthropic.com](./diagrams/whole-path-light.svg#gh-light-mode-only)
+![The whole path: the openshell CLI reaches the gateway pod through a port-forward (stage A) or the Kyma Istio ingress (stage B); the gateway creates sandbox pods, whose supervisor sends inference to the Bedrock bridge and SAP AI Core, or to api.anthropic.com](./diagrams/whole-path-dark.svg#gh-dark-mode-only)
 
 ## Two stages on one install
 

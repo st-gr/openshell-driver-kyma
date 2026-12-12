@@ -218,14 +218,8 @@ provider profile that you attach to a sandbox. Each sandbox is a pair of pods,
 a workload pod that runs the agent and a hardened supervisor pod. The data
 flow:
 
-```text
-agent process   ── ANTHROPIC_BASE_URL, placeholder key ──▶  its supervisor pod
-(workload pod: no network of its own,                          │  checks the request against the
- ingress only from its supervisor)                             │  profile-derived network policy,
-                                                               │  substitutes the real key
-                                                               ▼  (only at the profile's host:port)
-                                                       your in-cluster LLM upstream
-```
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-light.svg#gh-light-mode-only)
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-dark.svg#gh-dark-mode-only)
 
 Who can see and do what:
 

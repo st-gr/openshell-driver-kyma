@@ -22,3 +22,9 @@
   --vp-button-brand-hover-bg: #115E59;
   --vp-button-brand-active-bg: #115E59;
 }
+
+/* Diagrams come as a light and a dark SVG (docs/diagrams/); show the one matching the site's
+   toggle. On GitHub the URL fragment does the same. */
+html:not(.dark) img[src$="#gh-dark-mode-only"],
+html.dark img[src$="#gh-light-mode-only"] { display: none; }
+.vp-doc img[src*="-mode-only"] { display: block; max-width: 100%; height: auto; margin: 16px auto; }

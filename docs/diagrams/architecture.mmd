@@ -1,0 +1,9 @@
+%% The gateway pod: upstream's gateway and this driver, side by side.
+flowchart LR
+    GW["openshell-gateway<br/>(upstream, unchanged)"]
+    subgraph DRV["openshell-driver-kyma (Rust, Tonic gRPC)"]
+        direction TB
+        UP["upstream openshell-driver-kubernetes<br/>every RPC: Sandbox CRs, supervisor pods,<br/>isolation, admission, workspace modes"]
+        KY["Kyma layer<br/>request labels and env,<br/>namespace Pod Security labels,<br/>/healthz and /readyz"]
+    end
+    GW <-->|"ComputeDriver gRPC<br/>over a Unix domain socket"| DRV

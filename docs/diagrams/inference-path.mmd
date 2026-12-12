@@ -1,0 +1,9 @@
+%% A model call from a sandbox: the agent never holds the real key.
+flowchart TB
+    A["agent, e.g. Claude Code<br/>workload pod: no network of its own,<br/>ingress only from its supervisor"]
+    S["its supervisor pod<br/>os-supervisor-sandbox-id"]
+    U["the provider's upstream<br/>in-cluster LLM gateway or Bedrock bridge"]
+    M["the model<br/>Anthropic, SAP AI Core, Bedrock, …"]
+    A -->|"POST …/v1/messages<br/>to ANTHROPIC_BASE_URL,<br/>with a placeholder key"| S
+    S -->|"checked against the profile's<br/>network policy; the real key<br/>goes in, only at the profile's<br/>host:port"| U
+    U --> M

@@ -220,12 +220,8 @@ grpcurl -H "authorization: Bearer ${TOKEN}" \
 The walkthrough's `claude` round-trip does not go through the gateway's gRPC
 API at all:
 
-```
-sandbox process  ─ANTHROPIC_BASE_URL, placeholder key──▶  its supervisor pod
-                                                                  │
-                                                                  ▼
-                                                  operator's in-cluster LLM upstream
-```
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-light.svg#gh-light-mode-only)
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-dark.svg#gh-dark-mode-only)
 
 Inference is an ordinary HTTP(S) request from the sandbox to the endpoint
 named in `inferenceProvider.baseUrl`. The workload pod has no network of its

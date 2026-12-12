@@ -1,0 +1,20 @@
+%% From the CLI to the model, for both stages of the setup script.
+flowchart TB
+    CLI["openshell CLI<br/>on your machine"]
+    subgraph K["Kyma cluster"]
+        direction TB
+        ING["Kyma Istio ingress<br/>https://host.your-kyma-domain"]
+        POD["gateway pod<br/>openshell-gateway + openshell-driver-kyma"]
+        SBX["sandbox: supervisor pod + workload pod<br/>(Claude Code)"]
+        BR["Bedrock bridge"]
+    end
+    AIC["SAP AI Core<br/>your Claude deployments"]
+    ANT["api.anthropic.com"]
+
+    CLI -->|"stage A: kubectl port-forward"| POD
+    CLI -->|"stage B: TLS, IAS login"| ING
+    ING -->|"re-encrypted TLS"| POD
+    POD -->|"Sandbox resources, run by<br/>the agent-sandbox controller"| SBX
+    SBX -->|"inference through<br/>the supervisor,<br/>which adds the key"| BR
+    BR --> AIC
+    SBX -.->|"or, with an Anthropic API key"| ANT

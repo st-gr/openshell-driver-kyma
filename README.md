@@ -21,16 +21,8 @@ Core models or an Anthropic API key. Run the script again and the same release
 opens to your team on the cluster's Kyma domain, with logins through SAP Cloud
 Identity Services.
 
-```text
-openshell-gateway ── Unix domain socket ── openshell-driver-kyma (Rust, Tonic gRPC)
-                                                  │
-                                                  ├── upstream openshell-driver-kubernetes
-                                                  │     (every RPC: Sandbox CRs, supervisor pods,
-                                                  │      isolation, admission, workspace modes)
-                                                  └── Kyma layer
-                                                        (request labels and env,
-                                                         namespace PSA labels, /healthz /readyz)
-```
+![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](docs/diagrams/architecture-light.svg#gh-light-mode-only)
+![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](docs/diagrams/architecture-dark.svg#gh-dark-mode-only)
 
 ## Documentation
 

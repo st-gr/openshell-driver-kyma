@@ -57,7 +57,7 @@ CI runs the same gate as the `leak gate` job.
 
 ### Documentation site
 
-The pages in `docs/` are also a VitePress site. It needs Node.js 20 or newer (CI uses 22):
+The pages in `docs/` are also a VitePress site. It needs Node.js 22.12 or newer:
 
 ```bash
 cd docs
@@ -68,6 +68,13 @@ npm run check                  # before a PR: tests, links, titles, setup-script
 
 `npm run check` is what the `Documentation site` workflow runs. The leak gate
 covers `docs/` as well; run it too.
+
+Diagrams are Mermaid sources in `docs/diagrams/<name>.mmd`. Pages and the README
+show the rendered `<name>-light.svg` and `<name>-dark.svg`, which are committed.
+After changing a source, run `npm run diagrams` (it drives your installed
+Chrome; set `CHROME_PATH` if it is elsewhere) and commit the source with both
+SVGs. `npm run check` fails when an SVG is missing or older than its source, or
+when a page holds a Mermaid block.
 
 ## Branch + PR conventions
 

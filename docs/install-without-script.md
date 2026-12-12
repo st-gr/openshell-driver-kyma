@@ -13,48 +13,8 @@ producing output inside an isolated sandbox on your cluster. The sections after
 the walkthrough cover the example values file, `--set` installs, an in-cluster
 upstream, remote access, inspection and troubleshooting.
 
-```mermaid
-flowchart TB
-    P["Prerequisites:<br/>Kyma cluster + kubectl + helm<br/>Anthropic endpoint + API key<br/>host for the openshell CLI"]
-
-    subgraph S1["1 — Cluster bootstrap"]
-        direction LR
-        C1["agent-sandbox<br/>controller v0.5.2"]
-        C2["namespace openshell-system<br/>PSA privileged"]
-        C3["Secret<br/>my-anthropic-creds"]
-    end
-
-    subgraph S2["2 — Values overlay"]
-        V["inferenceProvider:<br/>baseUrl, modelId, credential Secret"]
-    end
-
-    subgraph S3["3 — helm install chart 0.16.0"]
-        POD["driver + gateway pod 2/2<br/>gateway v0.1.10, Unix socket"]
-        HOOK["hook Job: provider profile import +<br/>provider create (auto-deletes)"]
-    end
-
-    S45["4-5 — install openshell CLI v0.1.10,<br/>port-forward :8080,<br/>gateway add --local"]
-
-    subgraph S6["6 — run Claude in a sandbox"]
-        CREATE["sandbox create --provider ods-anthropic"]
-        RUN["6b claude -p or TUI"]
-        PATH["agent → its supervisor pod →<br/>real key injected at the profile's host:port →<br/>upstream"]
-    end
-
-    S7["7 — teardown: sandbox delete,<br/>helm uninstall, delete namespace"]
-
-    P --> S1
-    S1 --> S2
-    S2 --> S3
-    HOOK -.reads key.-> C3
-    S3 --> S45
-    S45 --> CREATE
-    CREATE --> RUN
-    RUN === PATH
-    RUN --> S7
-
-    style PATH fill:#cfe2ff,stroke:#0a58ca
-```
+![The manual install: prerequisites, 1 cluster bootstrap, 2 values overlay, 3 helm install with the provider hook, 4–5 CLI and port-forward, 6 Claude in a sandbox, 7 teardown](./diagrams/install-flow-light.svg#gh-light-mode-only)
+![The manual install: prerequisites, 1 cluster bootstrap, 2 values overlay, 3 helm install with the provider hook, 4–5 CLI and port-forward, 6 Claude in a sandbox, 7 teardown](./diagrams/install-flow-dark.svg#gh-dark-mode-only)
 
 ## What you're building
 
