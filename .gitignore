@@ -112,6 +112,11 @@ sensitive-*
 # other apps replaced in the page before capture, each image reviewed). Any new
 # image here needs the same treatment and review.
 !docs/images/sap-ias/*.jpg
+# The site's favicons, rendered from docs/public/logo.svg (no screenshot, no
+# environment data). Named one by one so no other image slips through.
+!docs/public/favicon-16x16.png
+!docs/public/favicon-32x32.png
+!docs/public/apple-touch-icon.png
 # Specific filename safety net for the SCC screenshot.
 sensitive-PII-created-sap-cloud-connector-gitignore.png
 
