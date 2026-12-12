@@ -2,7 +2,7 @@
 import type { DefaultTheme } from 'vitepress';
 
 export const nav: DefaultTheme.NavItem[] = [
-  { text: 'Get started', link: '/install-cli' },
+  { text: 'Get started', link: '/what-is-this' },
   { text: 'Deploy', link: '/production-deployment' },
   { text: 'Reference', link: '/grpc-without-cli' }
 ];
@@ -11,6 +11,9 @@ export const sidebar: DefaultTheme.Sidebar = [
   {
     text: 'Get started',
     items: [
+      { text: 'What this is', link: '/what-is-this' },
+      { text: 'Try it in 15 minutes', link: '/try-it' },
+      { text: 'Open it to your team', link: '/open-to-your-team' },
       { text: 'Install the CLI', link: '/install-cli' },
       { text: 'Working with sandboxes', link: '/walkthrough-claude-files' }
     ]
@@ -18,6 +21,7 @@ export const sidebar: DefaultTheme.Sidebar = [
   {
     text: 'Deploy reference',
     items: [
+      { text: 'Review what gets deployed', link: '/review-before-deploy' },
       { text: 'Install without the script', link: '/install-without-script' },
       { text: 'Production deployment', link: '/production-deployment' },
       { text: 'SAP IAS', link: '/sap-ias-setup' },
