@@ -572,7 +572,7 @@ main();
   limit.
 - **Gateway TLS changes.** Sandboxes created before `gateway.tls.enabled` was
   turned on keep the plaintext endpoint and must be recreated
-  ([`production-deployment.md`](production-deployment.md#upgrading-to-gateway-tls)).
+  ([Upgrades](upgrades.md#upgrading-to-gateway-tls)).
 
 ## References
 

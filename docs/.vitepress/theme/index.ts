@@ -1,8 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import DefaultTheme from 'vitepress/theme';
+import { inBrowser } from 'vitepress';
 import type { Theme } from 'vitepress';
+import { movedTarget } from './moved.mjs';
 import './custom.css';
 
 export default {
-  extends: DefaultTheme
+  extends: DefaultTheme,
+  enhanceApp({ router }) {
+    if (!inBrowser) return;
+    const base = import.meta.env.BASE_URL;
+    // An old link (page#anchor of a section that moved) arrives on first load...
+    const first = movedTarget(location.pathname, location.hash, base);
+    if (first) location.replace(first);
+    // ...or through the site's own navigation.
+    router.onAfterRouteChange = () => {
+      const next = movedTarget(location.pathname, location.hash, base);
+      if (next) router.go(next);
+    };
+  }
 } satisfies Theme;

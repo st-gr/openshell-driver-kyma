@@ -23,7 +23,10 @@ export const sidebar: DefaultTheme.Sidebar = [
       { text: 'Production deployment', link: '/production-deployment' },
       { text: 'SAP IAS', link: '/sap-ias-setup' },
       { text: 'Cloud Connector', link: '/cloud-connector-setup' },
-      { text: 'Istio considerations', link: '/istio-considerations' }
+      { text: 'Certificates', link: '/certificates' },
+      { text: 'Credential drivers', link: '/credential-drivers' },
+      { text: 'Istio considerations', link: '/istio-considerations' },
+      { text: 'Upgrades', link: '/upgrades' }
     ]
   },
   {

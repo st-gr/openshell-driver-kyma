@@ -402,7 +402,7 @@ gateway through the cluster's Istio ingress gateway: set
 gateway authenticates every call with OIDC, and the chart refuses to publish an
 unauthenticated one. `gatewayIngress.serviceHosts.enabled` additionally
 publishes the URLs `openshell service expose` prints. An install from before
-0.10.0 must delete its PKI Secrets first ("Upgrading to gateway TLS" there). See
+0.10.0 must delete its PKI Secrets first ([Upgrading to gateway TLS](upgrades.md#upgrading-to-gateway-tls)). See
 [`production-deployment.md`](production-deployment.md) for the full setup.
 
 ## Troubleshooting
