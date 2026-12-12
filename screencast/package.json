@@ -1,0 +1,12 @@
+{
+  "name": "openshell-kyma-screencast",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Terminal recordings for the documentation site: scripted casts, redaction and the leak refusal.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test lib/*.test.mjs",
+    "map": "node redact-map.mjs",
+    "cast": "node cast.mjs"
+  }
+}
