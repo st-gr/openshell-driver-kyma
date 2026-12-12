@@ -39,7 +39,7 @@ gateway pod: openshell-gateway + openshell-driver-kyma
    │  Sandbox resources, run by the agent-sandbox controller
    ▼
 one pair of pods per sandbox: supervisor + workload (Claude Code)
-   │  inference leaves through the supervisor, which holds the real key
+   │  inference leaves through the supervisor, which adds the key
    ▼
 Bedrock bridge in the cluster ──► SAP AI Core (your Claude deployments)
    (or api.anthropic.com, with an Anthropic API key)

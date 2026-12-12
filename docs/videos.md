@@ -1,6 +1,6 @@
 ---
 title: Videos
-description: Screencasts of the setup, and of Claude Code in an OpenShell sandbox on sail-proxy.
+description: Claude Code in an OpenShell sandbox on sail-proxy; screencasts of the setup follow.
 ---
 
 # Videos

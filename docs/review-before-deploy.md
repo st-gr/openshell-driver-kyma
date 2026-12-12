@@ -28,7 +28,8 @@ that must exist before the install.
 In the render folder, readable only by you:
 
 - one file per kind of object, numbered in the order Helm renders them:
-  `01-serviceaccount.yaml`, `02-secret.yaml`, … Every value in a Secret reads
+  `01-networkpolicy.yaml`, `02-serviceaccount.yaml`, `03-secret.yaml`, … Every
+  value in a Secret reads
   `REDACTED`;
 - `README.txt` with the chart and version, the values file, the Secrets the
   install expects, and the exact `helm upgrade --install` command that installs
@@ -39,7 +40,8 @@ used. It is the one file to keep: the install command reads it.
 
 ## Install what you reviewed
 
-Run the command from `README.txt`, from the same folder you rendered in. For the
+Run the command from `README.txt` in the folder you ran the script in: it reads
+the values file by a path relative to that folder. For the
 try stage, first create the Secrets it names. The simplest way is to run the
 script again with the same answers and choose **Install now**: it creates them
 and installs the same values.
@@ -58,9 +60,15 @@ explains every value. The parts that need rights beyond the release's namespace:
 
 - the agent-sandbox controller (installed by the try stage when missing, not part
   of the render): CRDs and the namespace `agent-sandbox-system`;
-- the driver's ClusterRole for sandbox namespaces;
-- in the team stage, `AuthorizationPolicy` objects in `istio-system` that name
-  only this release's hosts.
+- the driver's ClusterRole (`<release>-openshell-driver-kyma-driver-<namespace>`):
+  `get` on runtime classes, priority classes and namespaces, `get`, `list` and
+  `watch` on nodes, and `create` on token reviews, with which the driver checks
+  sandbox bootstrap tokens;
+- a second ClusterRole, `<release>-openshell-driver-kyma-crd-check`, used only by
+  the install hook that checks the agent-sandbox CRDs exist;
+- in the team stage, any `AuthorizationPolicy` objects in `istio-system`. They
+  name only this release's hosts, and there are none when the ingress policy
+  mode is `DENY` and no source addresses are given.
 
 For the full manual path, values and all, see
 [Install without the script](./install-without-script.md).

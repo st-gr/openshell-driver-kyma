@@ -15,6 +15,9 @@ helm upgrade --install <release> oci://ghcr.io/st-gr/charts/openshell-driver-kym
   --version <new version> -n <namespace> -f openshell-kyma/<release>-values.yaml --wait --timeout 10m
 ```
 
+When the new release moves to another upstream OpenShell release (the changelog
+says so), move the `openshell` CLI to that release too: [Install the CLI](./install-cli.md).
+
 ## Image upgrades
 
 Resolve the new digest, edit the values overlay,

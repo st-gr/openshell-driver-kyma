@@ -45,24 +45,27 @@ Point `kubectl` at your Kyma cluster first (`kubectl config use-context …`), t
 python3 openshell-kyma-setup.pyz
 ```
 
-It asks, in this order (Enter takes the default in brackets):
+It asks, in this order. Enter takes the default in brackets; a choice is answered
+by its number.
 
-1. **Use the cluster of kube context …?** It shows the end of your current
+1. `Use the cluster of kube context …? [y/N]` It shows the end of your current
    context's name. No is the default, and no stops the script with nothing
    changed.
-2. **Namespace** `[openshell-system]` and **Helm release name** `[ods]`. If the
-   release already exists, the script stops and points you to the team stage.
-3. **Model source**: SAP AI Core (service key), the default, or Anthropic API key.
-   - SAP AI Core: the **service key file**, the **resource group** `[default]`,
-     then **Models (the first is the default)**. The script lists the running
+2. `Namespace [openshell-system]` and `Helm release name [ods]`. If the release
+   already exists, the script stops and points you to the team stage.
+3. `Model source [1]`, from `1) SAP AI Core (service key)` and `2) Anthropic API key`.
+   - SAP AI Core: `SAP AI Core service key file`, `SAP AI Core resource group [default]`,
+     then `Models (the first is the default)`. The script lists the running
      Anthropic deployments it finds with your key, calling SAP AI Core from your
-     machine, and preselects the newest Opus. Pick one or more, separated by
-     commas; the first becomes the sandboxes' default model.
-   - Anthropic: the **file holding the API key** and the **model id**
-     `[claude-opus-4-7]`.
-4. **Disable Claude telemetry** `[yes]`: sandboxes get
+     machine, and preselects the newest Opus. Pick one or more numbers, separated
+     by commas; the first becomes the sandboxes' default model.
+   - Anthropic: `File holding the Anthropic API key` and `Model id [claude-opus-4-7]`.
+
+   A file path may start with `~`.
+4. `Disable Claude telemetry [Y/n]`: sandboxes get
    `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
-5. **Next**: Install now, or Render for review, which installs nothing (see
+5. `Next [1]`, from `1) Install now` and `2) Render for review (installs nothing)`;
+   a render then asks `Render into folder [openshell-kyma/render]` (see
    [Review what gets deployed](./review-before-deploy.md)).
 
 A review screen then lists every answer and what will happen. Type a number to
@@ -108,8 +111,11 @@ openshell --gateway ods-local sandbox connect first
 ```
 
 Inside the sandbox, run `claude`. The sandbox sees the model and the endpoint,
-and a placeholder instead of your key: the sandbox's supervisor puts the real
-key into the requests on their way out. More on what you can do there:
+and a placeholder instead of a key: the sandbox's supervisor puts the provider's
+key into the requests on their way out. With an Anthropic API key, that is your
+key. With SAP AI Core it is a key the script generated, and your service key
+stays with the Bedrock bridge in the cluster, which authenticates the calls to SAP AI
+Core. More on what you can do there:
 [Working with sandboxes](./walkthrough-claude-files.md).
 
 ## Run it again, or without questions
@@ -120,7 +126,8 @@ key into the requests on their way out. More on what you can do there:
 - `--answers FILE` answers everything from a JSON file, for repeatable runs. It
   must name the kube context it was written for; the script stops (exit code 2)
   when the current context is another one. A question the file leaves out takes
-  its default. For example:
+  its default; one without a default (a key file, the IAS issuer and client id,
+  `recreate_ok`) stops the script with `answers file lacks '<key>'`. For example:
 
   ```json
   {

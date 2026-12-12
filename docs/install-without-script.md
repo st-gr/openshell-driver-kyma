@@ -239,24 +239,9 @@ the profile and provider yourself from an authenticated CLI session; the OIDC
 path, values overlay and step 3b are in
 [Production deployment](production-deployment.md).
 
-Then install:
-
-```bash
-helm install ods deploy/helm/openshell-driver-kyma \
-  --namespace "$NS" \
-  -f my-values.yaml \
-  --wait --timeout=180s
-```
-
-Or, clone-free, against the OCI-published chart (every `v*` tag pushes
-to `ghcr.io/st-gr/charts/openshell-driver-kyma`):
-
-```bash
-helm install ods oci://ghcr.io/st-gr/charts/openshell-driver-kyma \
-  --version <chart-version> \
-  --namespace "$NS" -f my-values.yaml \
-  --wait --timeout=180s
-```
+Then go on with step 3: it installs with `-f my-values.yaml`. From a clone you
+can install the chart directory instead of the OCI chart:
+`helm install ods deploy/helm/openshell-driver-kyma --namespace "$NS" -f my-values.yaml --wait --timeout=300s`.
 
 ## 3. Install the chart
 
@@ -513,24 +498,6 @@ file, downloading it) follow
 [`walkthrough-claude-files.md`](walkthrough-claude-files.md) sections 7
 onward.
 
-## 7. Teardown
-
-```bash
-openshell sandbox delete hello
-kill %1                                     # the port-forward
-helm uninstall ods -n "$NS"
-kubectl delete namespace "$NS"              # optional; wipes the JWT + TLS Secrets too
-```
-
-The kubernetes-sigs agent-sandbox controller stays installed
-cluster-wide — remove it separately with a matching
-`kubectl delete -f https://…/sandbox.yaml` if you no longer need it.
-
-Deleting a sandbox cleans up the sandbox's own objects; the chart removes
-everything else. The JWT Secret survives in `$NS`
-until the namespace deletion (intentional — it survives `helm upgrade`
-so the sandbox-Ready promise holds across releases).
-
 ## Reach a web service inside a sandbox
 
 Upstream's `openshell service expose` relays a loopback port of the sandbox
@@ -582,7 +549,7 @@ apk add --no-cache rsync openssh-client
 ## Inspect
 
 ```bash
-openshell --gateway-endpoint http://localhost:8080 sandbox get hello
+openshell sandbox get hello
 
 # The Sandbox CR is named <workspace>--<name>, e.g. default--hello.
 kubectl -n "$NS" get sandbox -l openshell.ai/sandbox-name=hello -o yaml
@@ -597,6 +564,24 @@ kubectl -n "$NS" logs "os-supervisor-$ID" --all-containers --tail=20
 
 `openshell sandbox stop hello` deletes both pods and keeps the sandbox;
 `openshell sandbox start hello` recreates them.
+
+## 7. Teardown
+
+```bash
+openshell sandbox delete hello
+kill %1                                     # the port-forward
+helm uninstall ods -n "$NS"
+kubectl delete namespace "$NS"              # optional; wipes the JWT + TLS Secrets too
+```
+
+The kubernetes-sigs agent-sandbox controller stays installed
+cluster-wide — remove it separately with a matching
+`kubectl delete -f https://…/sandbox.yaml` if you no longer need it.
+
+Deleting a sandbox cleans up the sandbox's own objects; the chart removes
+everything else. The JWT Secret survives in `$NS`
+until the namespace deletion (intentional — it survives `helm upgrade`
+so the sandbox-Ready promise holds across releases).
 
 ## What to change if your setup is different
 

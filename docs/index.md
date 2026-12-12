@@ -15,6 +15,9 @@ hero:
       text: Try it in 15 minutes
       link: /try-it
     - theme: alt
+      text: Open it to your team
+      link: /open-to-your-team
+    - theme: alt
       text: View on GitHub
       link: https://github.com/st-gr/openshell-driver-kyma
 features:

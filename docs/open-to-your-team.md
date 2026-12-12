@@ -50,18 +50,21 @@ before:
 python3 openshell-kyma-setup.pyz --stage team
 ```
 
-It finds the release (namespace and name as in the try stage) and reads the
-cluster's Kyma domain. Then it asks:
+It asks:
 
 1. **Use the cluster of kube context …?**, **Namespace** and **Helm release
-   name**, as before. Without a release there, it stops and asks you to run the
-   try stage first.
+   name**, as before. It then looks for that release (without one, it stops and
+   asks you to run the try stage first), reads the cluster's Kyma domain and lists
+   the sandboxes.
 2. **Recreate these sandboxes afterwards**, if there are any.
 3. **Public host label**: Enter for `openshell.<your Kyma domain>`, or a label of
    your own, which becomes `<label>.<your Kyma domain>`. A label must not contain
    `--`: those names belong to sandbox services.
-4. **Allowed source addresses or CIDRs**: Enter lets in any address; otherwise
-   the gateway's host answers only these. Every request still needs an IAS login.
+4. **Allowed source addresses or CIDRs** (comma-separated): Enter lets in any
+   address; otherwise the gateway's host answers only these. Every request still
+   needs an IAS login. If the ingress policy mode is `DENY` and the ingress
+   gateway also serves TCP or TLS passthrough, Helm refuses addresses here, since
+   Istio would apply them to those servers too; then leave it empty.
 5. **IAS issuer URL** (`https://…`, no trailing `/`) and **IAS application
    client id**.
 6. **Who may do what**:
@@ -86,11 +89,12 @@ It reads the release's current values and changes only these:
   logins are unaffected.
 - **IAS login.** Issuer, client ID and audience, plus the groups claim and the
   two group names, or every user as admin.
-- **The public host**, with Istio authorization policies at the ingress that
+- **The public host**, and Istio authorization policies at the ingress that
   name only this release's hosts. Their mode follows the ingress gateway: `DENY`
   rules when no app on the cluster has an `ALLOW` policy on it, `ALLOW` rules when
   one does. The wrong mode would either shut out every other app's hosts or answer
-  `403 RBAC: access denied` on this one.
+  `403 RBAC: access denied` on this one. In `DENY` mode without source addresses
+  there is nothing to deny, so no policy is created.
 - **The model setup moves into the driver.** The chart's provider hook cannot
   log in to a gateway that requires IAS without a client secret, so the script
   turns the hook off; the provider it registered in the try stage stays. The
