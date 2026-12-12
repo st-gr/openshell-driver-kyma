@@ -196,6 +196,6 @@ There is no `gatewayUpstreamEgress` block any more: upstream gives each
 supervisor pod its own egress policy (allow-all), so an in-cluster upstream
 needs no NetworkPolicy from the chart.
 
-See [`getting-started.md`](getting-started.md) Appendix A for the
+See [Install with `--set` flags](install-without-script.md#install-with---set-flags) for the
 end-to-end install command, and [`production-deployment.md`](production-deployment.md)
 for the values overlay equivalent.

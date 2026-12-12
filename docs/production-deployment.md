@@ -6,7 +6,7 @@ description: The production runbook with OIDC login, remote access through the K
 # Production deployment
 
 This runbook is for operators going beyond the in-cluster /
-port-forward path covered by [`getting-started.md`](getting-started.md).
+port-forward path covered by [Install without the script](install-without-script.md).
 It assumes you've already verified the chart works behind a port-forward
 and now want a production-grade install: OIDC user auth, remote access
 through the cluster's Istio ingress gateway, image digests pinned, an
@@ -577,7 +577,7 @@ openshell service list web
 
 The gateway relays the URL to the loopback port through the supervisor. With
 the CLI on a `kubectl port-forward` to the gateway (the setup in
-[`getting-started.md`](getting-started.md)), Chrome resolves
+[Install without the script](install-without-script.md)), Chrome resolves
 `*.openshell.localhost` to the forwarded port by itself; `curl` needs
 `--resolve default--web.openshell.localhost:8080:127.0.0.1`. A server bound to
 `0.0.0.0` or `[::]` opens the relay but never answers.

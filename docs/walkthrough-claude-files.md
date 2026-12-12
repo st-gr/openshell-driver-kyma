@@ -81,7 +81,7 @@ gRPC-Web, a Go/Python/JS gRPC library), see
 - An `openshell` CLI on your host or in WSL (see the note above).
 - New to OpenShell? The gateway / driver / supervisor / agent roles
   and the credential-containment model are summarized in the
-  ["What you're building"](tutorial-anthropic-direct.md#what-youre-building)
+  ["What you're building"](install-without-script.md#what-youre-building)
   primer of the companion tutorial.
 
 ## 2. Bootstrap the cluster (one-time)
@@ -135,7 +135,7 @@ helm install ods oci://ghcr.io/st-gr/charts/openshell-driver-kyma \
 
 Expect: `STATUS: deployed`, pod `2/2 Running`. If post-install times
 out on `inference-provider-hook`, see
-[`getting-started.md`](getting-started.md) Troubleshooting.
+[Troubleshooting in Install without the script](install-without-script.md#troubleshooting).
 
 ## 5. Reach the gateway from your host
 

@@ -13,7 +13,7 @@ and Kagenti labels, plus configured sandbox environment) and Pod Security
 labels on managed-mode workspace namespaces. Wire-compatible with the
 upstream OpenShell gateway. A service inside a sandbox is reached the
 upstream way, with `openshell service expose` (see
-[`docs/getting-started.md`](docs/getting-started.md)).
+[`docs/install-without-script.md`](docs/install-without-script.md#reach-a-web-service-inside-a-sandbox)).
 
 ```text
 openshell-gateway ── Unix domain socket ── openshell-driver-kyma (Rust, Tonic gRPC)
@@ -42,13 +42,13 @@ and remote access through `gatewayIngress`. See
 
 If you have a Kyma cluster, `kubectl`, and an Anthropic-shaped LLM
 endpoint + API key, follow
-[`docs/tutorial-anthropic-direct.md`](docs/tutorial-anthropic-direct.md) —
+[`docs/install-without-script.md`](docs/install-without-script.md) —
 a linear ~15 minute end-to-end from an empty cluster to Claude running
 inside an isolated sandbox, using the upstream NVIDIA gateway image.
 
 For the more comprehensive walkthrough (install, creating sandboxes,
 private-in-cluster-upstream variants and troubleshooting) start at
-[`docs/getting-started.md`](docs/getting-started.md). The upload, inference
+[`docs/install-without-script.md`](docs/install-without-script.md). The upload, inference
 and download flow, plus the SAP AI Core variant, is in
 [`docs/walkthrough-claude-files.md`](docs/walkthrough-claude-files.md).
 

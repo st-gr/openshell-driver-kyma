@@ -2,7 +2,7 @@
 // Adapted from sail-proxy docs/scripts/check-anchors.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { brokenInternalAnchors, missingAnchors } from './check-anchors.mjs';
+import { brokenInternalAnchors, missingAnchors, movedRequirements } from './check-anchors.mjs';
 
 test('an anchor is present when the page HTML has an element with that id', () => {
   const html = { 'upgrades': '<h3 id="upgrading-to-gateway-tls">x</h3>' };
@@ -35,3 +35,9 @@ test('relative links, as VitePress writes them, resolve against the linking page
     { from: 'production-deployment', href: './nope#x' }
   ]);
 });
+
+test('every anchor a moved link is sent to is required', () => {
+  const moved = { a: { anchors: { x: 'b#y', z: 'c' } }, d: { page: 'e', anchors: { w: 'e#v' } } };
+  assert.deepEqual(movedRequirements(moved), [{ page: 'b', anchor: 'y' }, { page: 'e', anchor: 'v' }]);
+});
+

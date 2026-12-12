@@ -7,6 +7,7 @@ import { join, relative } from 'node:path';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE, DOCS, htmlFiles } from './walk.mjs';
+import { MOVED } from '../.vitepress/theme/moved.mjs';
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hasId = (html, id) => new RegExp(`\\sid="${escape(id)}"`).test(html);
@@ -16,6 +17,17 @@ export function missingAnchors(required, htmlOf) {
     const html = htmlOf(page);
     return !html || !hasId(html, anchor);
   });
+}
+
+export function movedRequirements(moved) {
+  const out = [];
+  for (const entry of Object.values(moved)) {
+    for (const target of Object.values(entry.anchors ?? {})) {
+      const [page, anchor] = target.split('#');
+      if (anchor) out.push({ page, anchor });
+    }
+  }
+  return out;
 }
 
 function pageOf(path, base) {
@@ -46,7 +58,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dist = join(DOCS, '.vitepress', 'dist');
   const pages = {};
   for (const f of htmlFiles(dist)) pages[relative(dist, f).replace(/\.html$/, '')] = readFileSync(f, 'utf8');
-  const required = JSON.parse(readFileSync(join(DOCS, 'scripts', 'required-anchors.json'), 'utf8'));
+  const required = [...JSON.parse(readFileSync(join(DOCS, 'scripts', 'required-anchors.json'), 'utf8')), ...movedRequirements(MOVED)];
   const missing = missingAnchors(required, (page) => pages[page]);
   for (const m of missing) console.error(`missing anchor: /${m.page}#${m.anchor}`);
   const broken = brokenInternalAnchors(pages, BASE);

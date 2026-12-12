@@ -41,10 +41,14 @@ curl -fsSL "https://github.com/ai-openshell/openshell/releases/download/${VERSIO
 openshell --version
 ```
 
+Intel Macs: upstream publishes no macOS x86_64 build of the CLI, and the setup
+script says so when it checks for the CLI.
+
 ## Windows — WSL2
 
 Native Windows isn't an officially supported target. Use WSL2 + the
-Linux musl install above. Git Bash works as a development shell but
+Linux musl install above. WSL2 runs Ubuntu: everything on this site, the setup
+script included, runs there as it does on Linux. Git Bash works as a development shell but
 not for the CLI's `sandbox connect` (no PTY).
 
 ## First-time setup

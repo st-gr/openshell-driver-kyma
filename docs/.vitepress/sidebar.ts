@@ -18,8 +18,7 @@ export const sidebar: DefaultTheme.Sidebar = [
   {
     text: 'Deploy reference',
     items: [
-      { text: 'Getting started without the script', link: '/getting-started' },
-      { text: 'Tutorial: direct Anthropic endpoint', link: '/tutorial-anthropic-direct' },
+      { text: 'Install without the script', link: '/install-without-script' },
       { text: 'Production deployment', link: '/production-deployment' },
       { text: 'SAP IAS', link: '/sap-ias-setup' },
       { text: 'Cloud Connector', link: '/cloud-connector-setup' },
