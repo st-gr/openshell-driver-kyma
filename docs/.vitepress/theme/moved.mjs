@@ -37,7 +37,8 @@ export function movedTarget(pathname, hash, base) {
   if (!pathname.startsWith(base)) return null;
   const entry = MOVED[pathname.slice(base.length).replace(/\.html$/, '')];
   if (!entry) return null;
-  const anchor = hash ? decodeURIComponent(hash.slice(1)) : '';
+  let anchor = hash ? hash.slice(1) : '';
+  try { anchor = decodeURIComponent(anchor); } catch { /* malformed escape: keep it raw */ }
   if (anchor && entry.anchors?.[anchor]) return base + entry.anchors[anchor];
   if (!entry.page) return null;
   return base + entry.page + (entry.keepAnchors && anchor ? '#' + anchor : '');

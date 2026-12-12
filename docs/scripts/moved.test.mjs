@@ -23,3 +23,9 @@ test('the two merged install pages send every old link to the new page, keeping 
   assert.equal(movedTarget(b + 'production-deployment', '', b), null);
 });
 
+
+test('a malformed hash on a moved page still redirects instead of throwing', () => {
+  const b = '/openshell-driver-kyma/';
+  assert.equal(movedTarget(b + 'getting-started', '#%E0', b), b + 'install-without-script');
+  assert.equal(movedTarget(b + 'production-deployment', '#%E0', b), null);
+});
