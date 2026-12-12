@@ -116,7 +116,7 @@ key into the requests on their way out. With an Anthropic API key, that is your
 key. With SAP AI Core it is a key the script generated, and your service key
 stays with the Bedrock bridge in the cluster, which authenticates the calls to SAP AI
 Core. More on what you can do there:
-[Working with sandboxes](./walkthrough-claude-files.md).
+[End-to-end walkthrough](./walkthrough-claude-files.md).
 
 ## Run it again, or without questions
 

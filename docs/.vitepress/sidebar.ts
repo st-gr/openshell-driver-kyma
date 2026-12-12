@@ -16,7 +16,7 @@ export const sidebar: DefaultTheme.Sidebar = [
       { text: 'Try it in 15 minutes', link: '/try-it' },
       { text: 'Open it to your team', link: '/open-to-your-team' },
       { text: 'Install the CLI', link: '/install-cli' },
-      { text: 'Working with sandboxes', link: '/walkthrough-claude-files' }
+      { text: 'End-to-end walkthrough', link: '/walkthrough-claude-files' }
     ]
   },
   {

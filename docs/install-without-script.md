@@ -49,7 +49,7 @@ The upstream gateway image comes from NVIDIA — nothing here needs a
 fork build.
 
 If you have an SAP AI Core service key instead of a plain Anthropic
-key, use [Working with sandboxes](walkthrough-claude-files.md)
+key, use [End-to-end walkthrough](walkthrough-claude-files.md)
 and its "SAP AI Core via the in-cluster translation bridge" variant.
 If your upstream is a private LLM gateway inside another namespace in
 your cluster, see [What to change if your setup is different](#what-to-change-if-your-setup-is-different).

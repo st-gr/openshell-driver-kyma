@@ -1,5 +1,5 @@
 ---
-title: Working with sandboxes
+title: End-to-end walkthrough
 description: Create a Claude sandbox, upload a file, run inference, download the result and tear down.
 ---
 
