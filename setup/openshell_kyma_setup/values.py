@@ -3,12 +3,20 @@
 import copy
 import json
 import re
+from urllib.parse import urlsplit
 
 from openshell_kyma_setup.errors import SetupError
 
 CHART_NAME = "openshell-driver-kyma"
 _PLAIN_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _ROLE_KEYS = ("authOnly", "rolesClaim", "adminRole", "userRole")
+# Inside the cluster, a call to a host under the Kyma domain is short-circuited to the
+# ingress gateway pod's own port (443 -> 8443), which the driver network policy blocks.
+_INGRESS_EGRESS = {
+    "to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "istio-system"}},
+            "podSelector": {"matchLabels": {"istio": "ingressgateway"}}}],
+    "ports": [{"port": 8443, "protocol": "TCP"}],
+}
 
 
 def _scalar(value):
@@ -120,6 +128,12 @@ def stage_b(live, answers):
         "host": "%s.%s" % (answers["host"], answers["domain"]) if answers["host"] else "",
         "policyAction": answers["policy_action"], "allowedCidrs": list(answers["allowed_cidrs"]),
     })
+    issuer_host = (urlsplit(answers["ias_issuer"]).hostname or "").lower()
+    domain = answers["domain"].lower()
+    if issuer_host == domain or issuer_host.endswith("." + domain):
+        egress = data.setdefault("networkPolicy", {}).setdefault("extraEgress", [])
+        if _INGRESS_EGRESS not in egress:
+            egress.append(copy.deepcopy(_INGRESS_EGRESS))
     data["inferenceProvider"]["enabled"] = False
     driver = data.setdefault("driver", {})
     env = [e for e in driver.get("sandboxEnv") or []

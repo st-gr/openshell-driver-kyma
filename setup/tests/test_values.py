@@ -39,6 +39,11 @@ TEAM_ANSWERS = {
     "domain": "c-0000000.kyma.ondemand.com",
     "policy_action": "ALLOW",
 }
+INGRESS_EGRESS = {
+    "to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "istio-system"}},
+            "podSelector": {"matchLabels": {"istio": "ingressgateway"}}}],
+    "ports": [{"port": 8443, "protocol": "TCP"}],
+}
 
 
 class YamlTests(unittest.TestCase):
@@ -158,6 +163,29 @@ class StageBTests(unittest.TestCase):
             values.stage_b({"gateway": {"enabled": True}}, TEAM_ANSWERS)
         self.assertEqual(str(ctx.exception), "the release has no inferenceProvider from stage A")
 
+    def test_stage_b_external_issuer_adds_no_egress(self):
+        got = values.stage_b(values.stage_a(SAP_ANSWERS, "ods"), TEAM_ANSWERS)
+        self.assertNotIn("extraEgress", got["networkPolicy"])
+
+    def test_stage_b_issuer_on_cluster_opens_ingress_egress(self):
+        answers = dict(TEAM_ANSWERS,
+                       ias_issuer="https://keycloak.c-0000000.kyma.ondemand.com/realms/openshell")
+        got = values.stage_b(values.stage_a(SAP_ANSWERS, "ods"), answers)
+        self.assertEqual(got["networkPolicy"]["extraEgress"], [INGRESS_EGRESS])
+
+    def test_stage_b_ingress_egress_idempotent_and_keeps_others(self):
+        other = {"ports": [{"port": 5432, "protocol": "TCP"}]}
+        live = values.stage_a(SAP_ANSWERS, "ods")
+        live["networkPolicy"] = {"extraEgress": [other]}
+        answers = dict(TEAM_ANSWERS, ias_issuer="https://c-0000000.kyma.ondemand.com/oidc")
+        twice = values.stage_b(values.stage_b(live, answers), answers)
+        self.assertEqual(twice["networkPolicy"]["extraEgress"], [other, INGRESS_EGRESS])
+
+    def test_stage_b_lookalike_domain_is_external(self):
+        answers = dict(TEAM_ANSWERS, ias_issuer="https://c-0000000.kyma.ondemand.com.evil.test/x")
+        got = values.stage_b(values.stage_a(SAP_ANSWERS, "ods"), answers)
+        self.assertNotIn("extraEgress", got["networkPolicy"])
+
 
 @unittest.skipUnless(shutil.which("helm"), "helm not on PATH")
 class HelmRenderTests(unittest.TestCase):
@@ -178,6 +206,8 @@ class HelmRenderTests(unittest.TestCase):
         self._render(values.stage_a(ANTHROPIC_ANSWERS, "t"))
         self._render(values.stage_b(a, dict(TEAM_ANSWERS, roles="auth-only",
                                             allowed_cidrs=["203.0.113.0/24"])))
+        self._render(values.stage_b(a, dict(
+            TEAM_ANSWERS, ias_issuer="https://keycloak.c-0000000.kyma.ondemand.com/realms/x")))
 
 
 if __name__ == "__main__":
