@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { DIAGRAMS, diagramHash, fixedSize, stamp, THEMES } from './diagrams.mjs';
+import { DIAGRAMS, diagramHash, fixedSize, overflowing, stamp, THEMES } from './diagrams.mjs';
 import { DOCS } from './walk.mjs';
 
 const CHROMES = [
@@ -39,6 +39,37 @@ try {
         const host = document.createElement('div');
         document.body.append(host);
         host.innerHTML = (await window.mermaid.render(id, src)).svg;
+        // Each box and its text, measured in place: flowchart nodes and clusters, sequence
+        // participants and notes.
+        const box = (els) => {
+          const r = els.map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+          if (!r.length) return null;
+          return { left: Math.min(...r.map((b) => b.left)), top: Math.min(...r.map((b) => b.top)),
+                   right: Math.max(...r.map((b) => b.right)), bottom: Math.max(...r.map((b) => b.bottom)) };
+        };
+        const pairs = [];
+        const add = (label, shape, texts) => {
+          const s = shape && box([shape]), t = box(texts);
+          if (s && t) pairs.push({ label, shape: s, text: t });
+        };
+        const words = (els) => els.map((e) => e.textContent.trim()).join(' ').replace(/\s+/g, ' ');
+        for (const g of host.querySelectorAll('g.node')) {
+          const texts = [...g.querySelectorAll(':scope > g.label text')];
+          add(words(texts), g.querySelector(':scope > rect, :scope > polygon, :scope > path, :scope > circle'), texts);
+        }
+        for (const g of host.querySelectorAll('g.cluster')) {
+          const texts = [...g.querySelectorAll('.cluster-label text')];
+          add(words(texts), g.querySelector(':scope > rect'), texts);
+        }
+        for (const g of host.querySelectorAll('g[data-et="participant"]')) {
+          const texts = [...g.querySelectorAll(':scope > text')];
+          add(words(texts), g.querySelector(':scope > rect'), texts);
+        }
+        for (const r of host.querySelectorAll('rect.note')) {
+          const texts = [...r.parentElement.querySelectorAll('.noteText')];
+          add(words(texts), r, texts);
+        }
+        window.__pairs = pairs;
         // Mermaid's string is HTML-serialized (<br>); an SVG used as an image must be XML.
         const xml = new XMLSerializer().serializeToString(host.querySelector('svg'));
         host.remove();
@@ -46,8 +77,16 @@ try {
         if (parsed.querySelector('parsererror')) throw new Error(`${id}: not well-formed XML`);
         return xml;
       }, `${name}-${scheme}`, source, config);
+      const pairs = await page.evaluate(() => window.__pairs);
+      if (pairs.length === 0) throw new Error(`${name}-${scheme}: no boxes measured; Mermaid's markup changed?`);
+      const over = overflowing(pairs, 4);
+      if (over.length) {
+        console.error(`${name}-${scheme}: text overflows its box: ${over.map((l) => JSON.stringify(l)).join(', ')}`);
+        process.exitCode = 1;
+        continue;
+      }
       writeFileSync(join(DIAGRAMS, `${name}-${scheme}.svg`), stamp(fixedSize(svg), diagramHash(source, scheme)) + '\n');
-      console.log(`docs/diagrams/${name}-${scheme}.svg`);
+      console.log(`docs/diagrams/${name}-${scheme}.svg (${pairs.length} boxes fit their text)`);
     }
   }
 } finally {

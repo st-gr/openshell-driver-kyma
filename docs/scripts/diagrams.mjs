@@ -17,7 +17,7 @@ const COMMON = { fontFamily: FONT, fontSize: '15px' };
 const LAYOUT = {
   htmlLabels: false,
   flowchart: { curve: 'basis', padding: 12, wrappingWidth: 400 },
-  sequence: { mirrorActors: false, wrap: true, width: 110, actorMargin: 12, boxMargin: 8, messageFontSize: 14, noteFontSize: 14, actorFontSize: 14 }
+  sequence: { mirrorActors: false, wrap: true, width: 128, actorMargin: 12, boxMargin: 8, messageFontSize: 14, noteFontSize: 14, actorFontSize: 14 }
 };
 
 export const THEMES = {
@@ -64,6 +64,13 @@ export function fixedSize(svg) {
     .replace(/\swidth="[^"]*"/, ` width="${Math.ceil(box[2])}" height="${Math.ceil(box[3])}"`)
     .replace(/\sstyle="max-width:[^"]*"/, '');
   return svg.slice(0, root.index) + tag + svg.slice(root.index + root[0].length);
+}
+
+// pairs: [{ label, shape, text }] with page boxes { left, top, right, bottom }, measured by
+// render-diagrams.mjs. Returns the labels whose text comes closer than pad to its box's edge.
+export function overflowing(pairs, pad) {
+  return pairs.filter(({ shape: s, text: t }) =>
+    t.left < s.left + pad || t.right > s.right - pad || t.top < s.top || t.bottom > s.bottom).map((p) => p.label);
 }
 
 const STAMP = /\sdata-source-hash="[^"]*"/;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { diagramHash, fixedSize, imagePair, mermaidFences, readStamp, staleDiagrams, stamp, THEMES } from './diagrams.mjs';
+import { diagramHash, fixedSize, imagePair, overflowing, mermaidFences, readStamp, staleDiagrams, stamp, THEMES } from './diagrams.mjs';
 
 test('both schemes are themed, and a hash depends on the source and the scheme', () => {
   assert.deepEqual(Object.keys(THEMES), ['light', 'dark']);
@@ -61,5 +61,16 @@ test('the site hides the diagram image of the other color scheme, as GitHub does
   const css = readFileSync(new URL('../.vitepress/theme/custom.css', import.meta.url), 'utf8');
   assert.match(css, /html:not\(\.dark\) img\[src\$="#gh-dark-mode-only"\]/);
   assert.match(css, /html\.dark img\[src\$="#gh-light-mode-only"\]/);
+});
+
+test('text that reaches within the padding of its box edge, or past it, overflows', () => {
+  const box = { left: 0, top: 0, right: 110, bottom: 60 };
+  const pairs = [
+    { label: 'fits', shape: box, text: { left: 10, top: 10, right: 100, bottom: 50 } },
+    { label: 'touches', shape: box, text: { left: 2, top: 10, right: 108, bottom: 50 } },
+    { label: 'spills', shape: box, text: { left: -8, top: 10, right: 118, bottom: 50 } },
+    { label: 'too tall', shape: box, text: { left: 10, top: -5, right: 100, bottom: 50 } }
+  ];
+  assert.deepEqual(overflowing(pairs, 4), ['touches', 'spills', 'too tall']);
 });
 
