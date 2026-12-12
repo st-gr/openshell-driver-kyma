@@ -3,6 +3,7 @@ import { defineConfig } from 'vitepress';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { nav, sidebar } from './sidebar';
+import { githubSlug } from './slug.mjs';
 
 const BASE = '/openshell-driver-kyma/';
 const chart = readFileSync(fileURLToPath(new URL('../../deploy/helm/openshell-driver-kyma/Chart.yaml', import.meta.url)), 'utf8');
@@ -27,6 +28,10 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#0F766E' }]
   ],
   markdown: {
+    // GitHub's heading ids, so page#anchor links in these files work on GitHub and here alike.
+    anchor: { slugify: githubSlug },
+    headers: { slugify: githubSlug },
+    toc: { slugify: githubSlug },
     // Vue would evaluate {{ ... }} inside inline code (VitePress escapes only fenced blocks):
     // Helm templates such as `{{- fail -}}` break the build, `{{ 1 + 1 }}` renders as 2.
     config: (md) => {

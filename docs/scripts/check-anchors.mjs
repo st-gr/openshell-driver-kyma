@@ -4,6 +4,7 @@
 // #fragment points at an id on its target page. VitePress checks pages, not anchors.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE, DOCS, htmlFiles } from './walk.mjs';
 
@@ -32,7 +33,8 @@ export function brokenInternalAnchors(pages, base) {
       let target;
       if (path === '') target = from;
       else if (path.startsWith(base)) target = pageOf(path, base);
-      else continue;
+      else if (/^[a-z]+:|^\//i.test(path)) continue;
+      else target = posix.join(posix.dirname(from), path).replace(/\.html$/, '');
       const html2 = pages[target];
       if (html2 === undefined || !hasId(html2, decodeURIComponent(frag))) out.push({ from, href });
     }

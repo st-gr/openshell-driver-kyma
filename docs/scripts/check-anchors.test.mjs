@@ -22,3 +22,16 @@ test('an internal link to a missing id is broken, external and existing ones are
     { from: 'production-deployment', href: '#local-missing' }
   ]);
 });
+
+test('relative links, as VitePress writes them, resolve against the linking page', () => {
+  const pages = {
+    'upgrades': '<h2 id="gateway-tls">x</h2>',
+    'production-deployment': '<a href="./upgrades#gateway-tls">ok</a><a href="./upgrades#gone">bad</a>' +
+      '<a href="upgrades.html#gone2">bad2</a><a href="./nope#x">bad3</a>'
+  };
+  assert.deepEqual(brokenInternalAnchors(pages, '/openshell-driver-kyma/'), [
+    { from: 'production-deployment', href: './upgrades#gone' },
+    { from: 'production-deployment', href: 'upgrades.html#gone2' },
+    { from: 'production-deployment', href: './nope#x' }
+  ]);
+});
