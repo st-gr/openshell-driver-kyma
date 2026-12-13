@@ -300,3 +300,22 @@ test('fastForward divides the gaps between the markers and pulls the rest forwar
 test('fastForward throws when a marker is missing', () => {
   assert.throws(() => fastForward([[0, 'a']], { from: 'Pulling', to: 'Pulled', factor: 4 }), /marker "Pulling" never appeared/);
 });
+
+// A token is written in one base64 alphabet: standard (+ /) or URL-safe (- _), never both. A URL path mixes
+// slashes and dashes, so a public download link stays readable; a long run in either alphabet is still masked.
+test('a URL path that mixes slashes and dashes is no long token; either base64 alphabet still is', () => {
+  const url = 'https://github.com/st-gr/openshell-driver-kyma/releases/latest/download/openshell-kyma-setup.pyz';
+  assert.equal(scrub(`curl -fsSLO ${url}`, {}), `curl -fsSLO ${url}`);
+  assert.deepEqual(verify([[0, `$ curl -fsSLO ${url}\r\n`]], {}, [], 110), []);
+  const std = 'QUJDREVGR0hJ/0tMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5'; const urlSafe = 'QUJDREVGR0hJ-0tMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5';
+  assert.equal(scrub(`a ${std} b`, {}), 'a <redacted> b');
+  assert.equal(scrub(`a ${urlSafe} b`, {}), 'a <redacted> b');
+  assert.match(scrub(`https://example.com/files/${urlSafe}/get`, {}), /files\/<redacted>\/get/);
+});
+
+test('a command with paste: true arrives at once, as a reader pasting it from the docs', async () => {
+  const cmd = 'echo pasted' + ' word'.repeat(14);
+  const cast = await recordCast({ cols: 120, rows: 10, env: { HOME: tmpdir() }, commands: [{ cmd, paste: true, holdMs: 0 }] });
+  assert.ok(castText(cast.events).includes(cmd));
+  assert.ok(cast.events.at(-1)[0] < 2, `took ${cast.events.at(-1)[0]} s; typed at reading pace it would take over 5 s`);
+});

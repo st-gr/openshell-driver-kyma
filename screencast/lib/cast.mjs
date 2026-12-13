@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { applyMap, redactionMisses, GENERIC, ACCESS_KEY_ID, API_KEY, DEPLOYMENT_ID } from './redact.mjs';
 import { scan } from './check.mjs';
+import { card } from './card.mjs';
 
 export const CPS = 12;
 export const PTY_HOST = join(dirname(fileURLToPath(import.meta.url)), 'pty-host.py');
@@ -24,7 +25,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const MASK = '••••••••';
 export const SCRUB = [
   [/((?:secret|password|passwd|token|cookie|api[_ -]?key)[a-z0-9_ -]*[ \t]*[:=](?:[ \t]|\x1b\[[0-9;]*m)*["']?)((?!=+(?![^\s"',;\x1b]))(?!\[[^\]\r\n]* [^\]\r\n]*\])(?!https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^\s\"'@?#]*)?(?=[\s\"',;\x1b]|$))[^\s"',;\x1b][^\s"',;\x1b]{7,})/gi, `$1${MASK}`],
-  [/\b[A-Za-z0-9+/_-]{40,}={0,2}/g, '<redacted>']
+  // A long token in one base64 alphabet, standard (+ /) or URL-safe (- _): a URL path mixes both and stays.
+  [/\b(?:[A-Za-z0-9+/]{40,}={0,2}|[A-Za-z0-9_-]{40,}={0,2})/g, '<redacted>']
 ];
 export function scrub(text, map) {
   return SCRUB.reduce((t, [re, rep]) => t.replace(re, rep), applyMap(text, map));
@@ -265,9 +267,19 @@ export async function recordCast(def, { map = {}, env: outer = process.env, log 
     buf = ''; child.stdin.write('clear\r'); await prompt(5000);
     t0 = Date.now(); on = true; raw.push([0, '$ ']);
     for (const c of commands) {
-      const { cmd, input = [], holdMs = 1200, timeoutMs: cmdMs = timeoutMs, fastForward: ff } = typeof c === 'string' ? { cmd: c } : c;
+      // A title card is written into the recording, not typed: the shell never sees it. Ctrl-L then has the
+      // shell (or the sandbox's shell) clear the screen and draw its prompt again for the next command.
+      if (c.card) {
+        for (const chunk of card(c.card, { cols, rows })) { raw.push([(Date.now() - t0) / 1000, chunk]); await sleep(80); }
+        await sleep(c.holdMs ?? 2500);
+        raw.push([(Date.now() - t0) / 1000, '\x1b[?25h']);
+        buf = ''; child.stdin.write('\x0c'); await prompt(15000); await sleep(300);
+        continue;
+      }
+      const { cmd, input = [], holdMs = 1200, timeoutMs: cmdMs = timeoutMs, fastForward: ff, paste = false } = typeof c === 'string' ? { cmd: c } : c;
       if (ff) forwards.push(ff);
-      buf = ''; await type(cmd); child.stdin.write('\r'); log(`cmd: ${scrub(cmd, map)}`); // the console is no place for a real host either
+      // paste: the whole command at once, as a reader pasting a long line from the docs.
+      buf = ''; if (paste) child.stdin.write(cmd); else await type(cmd); child.stdin.write('\r'); log(`cmd: ${scrub(cmd, map)}`); // the console is no place for a real host either
       for (const step of input) {
         // A prompt that never comes is a wrong order or a changed text: fail fast, the raw log shows what was asked.
         await wait(() => matches(buf, step.waitFor), step.timeoutMs ?? Math.min(cmdMs, 120000), `"${step.waitFor}"`);

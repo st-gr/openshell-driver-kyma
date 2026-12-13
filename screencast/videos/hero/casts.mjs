@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// The home page's terminal: the setup script installs a release (stage A), then a sandbox is created
-// and Claude Code answers inside it. Recorded in a scratch home (screencast/out/hero-home), so the
-// operator's openshell and helm configuration stay untouched; the service key is copied there by a
-// hidden setup step and only its path is ever typed.
+// The home page's terminal, in four sections, each opened by a title card: the setup script is downloaded,
+// checked and installs a release (stage A); the gateway is reached and a sandbox created; inside it, what
+// the policy does not grant is refused; Claude Code, which it does grant, answers in its own interface.
+// Recorded in a scratch home (screencast/out/hero-home), so the operator's openshell and helm configuration
+// stay untouched; the service key is copied there by a hidden setup step and only its path is ever typed.
+//
+// The download: the hidden setup builds the .pyz and its .sha256 exactly as the release does
+// (setup/build_pyz.py) and puts a curl function in the recording shell that serves only the
+// releases/latest/download URLs from those files; any other URL goes to the real curl. So the video shows
+// the commands docs/try-it.md gives, before that release exists. The site goes public with the release.
 //
 //   KUBECONFIG=… SAP_AI_CORE_SERVICE_KEY_FILE=… node redact-map.mjs
 //   KUBECONFIG=… SAP_AI_CORE_SERVICE_KEY_FILE=… node cast.mjs hero rehearsal   # changes nothing
 //   KUBECONFIG=… SAP_AI_CORE_SERVICE_KEY_FILE=… node cast.mjs hero hero        # installs release demo
 //
-// Teardown after the hero take: helm -n openshell-demo uninstall demo, then delete the namespace.
+// Teardown after the hero take: stop the port-forward, helm -n openshell-demo uninstall demo, then delete the namespace.
 import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -21,11 +27,22 @@ const chartVersion = /^version:\s*(\S+)/m.exec(readFileSync(join(root, 'deploy',
 // A kubeconfig that logs in through kubectl-oidc_login keeps its token under ~/.kube/cache: the scratch home
 // links to the operator's cache, so no new login (and no browser) is needed.
 const env = { HOME: home, KUBECONFIG: process.env.KUBECONFIG ?? '', SAP_AI_CORE_SERVICE_KEY_FILE: process.env.SAP_AI_CORE_SERVICE_KEY_FILE ?? '', KUBE_CACHE: join(homedir(), '.kube', 'cache') };
-const common = { cols: 110, rows: 30, cwd: home, env };
+// A coloured prompt; it ends in "$ ", which is how the recorder knows a command finished.
+const PS1 = '\\[\\e[38;2;45;212;191m\\]you@laptop\\[\\e[0m\\]:\\[\\e[38;2;96;165;250m\\]\\w\\[\\e[0m\\]\\$ ';
+const common = { cols: 110, rows: 30, cwd: home, env: { ...env, PS1 } };
+const DOWNLOAD = 'https://github.com/st-gr/openshell-driver-kyma/releases/latest/download';
 
 export const NAMESPACE = 'openshell-demo';
 export const RELEASE = 'demo';
 const PROMPT = 'In two sentences, what is SAP BTP Kyma?';
+
+const download = [
+  { card: { title: 'INSTALL', subtitle: 'download the setup script, check it, install OpenShell on your Kyma cluster' } },
+  // Pasted, as from docs/try-it.md; the URL on a line of its own so it does not wrap at 110 columns.
+  { cmd: `curl -fsSLO \\\n  ${DOWNLOAD}/openshell-kyma-setup.pyz`, paste: true, holdMs: 900 },
+  { cmd: `curl -fsSLO \\\n  ${DOWNLOAD}/openshell-kyma-setup.pyz.sha256`, paste: true, holdMs: 900 },
+  { cmd: 'shasum -a 256 -c openshell-kyma-setup.pyz.sha256', holdMs: 1200 }
+];
 
 // Hidden: a fresh scratch home with the key copy (mode 600) and the setup script built as the release builds it.
 const setup = [
@@ -33,8 +50,9 @@ const setup = [
   'find "$HOME" -mindepth 1 -delete; chmod 700 "$HOME"',
   '(umask 077 && cp "$SAP_AI_CORE_SERVICE_KEY_FILE" "$HOME/service-key.json")',
   'mkdir -p "$HOME/.kube" && ln -s "$KUBE_CACHE" "$HOME/.kube/cache"',
-  `python3 "${root}/setup/build_pyz.py" --version ${chartVersion} --upstream-version "$(cd "${root}/setup" && python3 -c 'from openshell_kyma_setup.release import release_info; print(release_info().upstream_version)')" --out "$HOME/openshell-kyma-setup.pyz" >/dev/null || exit 1`,
-  'rm -f "$HOME/openshell-kyma-setup.pyz.sha256"'
+  'mkdir -p "$HOME/.release"',
+  `python3 "${root}/setup/build_pyz.py" --version ${chartVersion} --upstream-version "$(cd "${root}/setup" && python3 -c 'from openshell_kyma_setup.release import release_info; print(release_info().upstream_version)')" --out "$HOME/.release/openshell-kyma-setup.pyz" >/dev/null || exit 1`,
+  `curl() { local u="\${!#}"; case "$u" in ${DOWNLOAD}/*) cp "$HOME/.release/\${u##*/}" . ;; *) command curl "$@" ;; esac; }`
 ];
 
 const answers = [
@@ -52,16 +70,26 @@ const answers = [
 
 export const casts = {
   // Answers no to the first question: after namespace and release the script stops with nothing changed. Checks the toolkit and the map.
-  rehearsal: { ...common, setup, commands: [{ cmd: 'python3 openshell-kyma-setup.pyz', timeoutMs: 60000, holdMs: 2000, input: [{ ...answers[0], send: 'n<enter>' }, { waitFor: 'Namespace', send: '<enter>' }, { waitFor: 'Helm release name', send: '<enter>' }] }] },
+  rehearsal: { ...common, setup, commands: [...download, { cmd: 'python3 openshell-kyma-setup.pyz', timeoutMs: 60000, holdMs: 2000, input: [{ ...answers[0], send: 'n<enter>' }, { waitFor: 'Namespace', send: '<enter>' }, { waitFor: 'Helm release name', send: '<enter>' }] }] },
   hero: { ...common, setup, timeoutMs: 900000, commands: [
+    ...download,
     { cmd: 'python3 openshell-kyma-setup.pyz', timeoutMs: 900000, holdMs: 2500, input: answers },
+    { card: { title: 'CONNECT', subtitle: 'reach the gateway, then start a sandbox' } },
     // Local port 8090: 8080 is often taken on the operator's machine.
     { cmd: `kubectl -n ${NAMESPACE} port-forward svc/${RELEASE}-openshell-driver-kyma 8090:8080 >/dev/null 2>&1 &`, holdMs: 3000 },
     { cmd: `openshell gateway add http://127.0.0.1:8090 --name ${RELEASE}-local`, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox create --name first --provider ${RELEASE}-anthropic \\\n  --from ghcr.io/st-gr/sandbox-claude:latest --detach`, timeoutMs: 300000, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox connect first`, timeoutMs: 300000, holdMs: 1000 },
-    // The recording ends on the answer: the recorder leaves the shells after it stops recording, and the player
-    // holds the last frame before it loops (HeroTerminal.vue).
-    { cmd: `claude -p "${PROMPT}"`, timeoutMs: 180000, holdMs: 1000 }
+    // Inside the sandbox from here: its shell answers Ctrl-L after each card.
+    { card: { title: 'DENIED\nBY DEFAULT', subtitle: 'inside the sandbox, only what its policy grants gets through' } },
+    { cmd: 'curl -sS --max-time 10 https://example.com', timeoutMs: 30000, holdMs: 2000 },
+    { cmd: 'touch ~/notes.txt', holdMs: 2000 },
+    { card: { title: 'CLAUDE\nCODE', subtitle: 'granted: the Claude models of your SAP AI Core service key' } },
+    // Claude Code's own interface. The answer is taken as finished a few seconds after it mentions Kubernetes
+    // (the question does not), then /exit returns to the sandbox's shell.
+    { cmd: 'claude', timeoutMs: 240000, holdMs: 2500, input: [
+      { waitFor: /for shortcuts|Try "/, pauseMs: 1200, send: `${PROMPT}<enter>`, timeoutMs: 60000 },
+      { waitFor: /Kubernetes/, pauseMs: 7000, send: '/exit<enter>', timeoutMs: 180000 }
+    ] }
   ] }
 };
