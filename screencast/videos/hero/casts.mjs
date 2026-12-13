@@ -15,6 +15,7 @@
 //   KUBECONFIG=… SAP_AI_CORE_SERVICE_KEY_FILE=… node cast.mjs hero hero        # installs release demo
 //
 // Teardown after the hero take: stop the port-forward, helm -n openshell-demo uninstall demo, then delete the namespace.
+import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -30,6 +31,10 @@ const env = { HOME: home, KUBECONFIG: process.env.KUBECONFIG ?? '', SAP_AI_CORE_
 // A coloured prompt; it ends in "$ ", which is how the recorder knows a command finished.
 const PS1 = '\\[\\e[38;2;45;212;191m\\]you@laptop\\[\\e[0m\\]:\\[\\e[38;2;96;165;250m\\]\\w\\[\\e[0m\\]\\$ ';
 const common = { cols: 110, rows: 30, cwd: home, env: { ...env, PS1 } };
+// The local port the setup's next steps suggest on this machine (8080 unless it is taken), so the video shows
+// the same port-forward the script just printed.
+const LOCAL_PORT = execFileSync('python3', ['-c', 'from openshell_kyma_setup.nextsteps import free_local_port; print(free_local_port())'],
+  { cwd: join(root, 'setup'), encoding: 'utf8' }).trim();
 const DOWNLOAD = 'https://github.com/st-gr/openshell-driver-kyma/releases/latest/download';
 
 export const NAMESPACE = 'openshell-demo';
@@ -48,6 +53,7 @@ const download = [
 const setup = [
   `[ -n "$KUBECONFIG" ] && [ -r "$SAP_AI_CORE_SERVICE_KEY_FILE" ] || { echo "set KUBECONFIG and SAP_AI_CORE_SERVICE_KEY_FILE"; exit 1; }`,
   'find "$HOME" -mindepth 1 -delete; chmod 700 "$HOME"',
+  'set +m', // no job-control notices ("[1] 12345") for the backgrounded port-forward
   '(umask 077 && cp "$SAP_AI_CORE_SERVICE_KEY_FILE" "$HOME/service-key.json")',
   'mkdir -p "$HOME/.kube" && ln -s "$KUBE_CACHE" "$HOME/.kube/cache"',
   'mkdir -p "$HOME/.release"',
@@ -75,9 +81,8 @@ export const casts = {
     ...download,
     { cmd: 'python3 openshell-kyma-setup.pyz', timeoutMs: 900000, holdMs: 2500, input: answers },
     { card: { title: 'CONNECT', subtitle: 'reach the gateway, then start a sandbox' } },
-    // Local port 8090: 8080 is often taken on the operator's machine.
-    { cmd: `kubectl -n ${NAMESPACE} port-forward svc/${RELEASE}-openshell-driver-kyma 8090:8080 >/dev/null 2>&1 &`, holdMs: 3000 },
-    { cmd: `openshell gateway add http://127.0.0.1:8090 --name ${RELEASE}-local`, holdMs: 1500 },
+    { cmd: `kubectl -n ${NAMESPACE} port-forward \\\n  svc/${RELEASE}-openshell-driver-kyma ${LOCAL_PORT}:8080 >/dev/null 2>&1 &`, holdMs: 3000 },
+    { cmd: `openshell gateway add http://127.0.0.1:${LOCAL_PORT} --name ${RELEASE}-local`, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox create --name first --provider ${RELEASE}-anthropic \\\n  --from ghcr.io/st-gr/sandbox-claude:latest --detach`, timeoutMs: 300000, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox connect first`, timeoutMs: 300000, holdMs: 1000 },
     // Inside the sandbox from here: its shell answers Ctrl-L after each card.

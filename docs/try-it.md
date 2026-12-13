@@ -98,7 +98,9 @@ its database on a volume, so providers and sandboxes survive a restart.
 ## Next steps
 
 The script prints the next steps and saves them in
-`openshell-kyma/<release>-next-steps.txt`. With the defaults they are:
+`openshell-kyma/<release>-next-steps.txt`. With the defaults they are as
+below; the local port is `8080` when it is free on your machine, otherwise the
+next free one up to `8099`:
 
 ```bash
 # 1. Forward the gateway to this machine (keep it running):
