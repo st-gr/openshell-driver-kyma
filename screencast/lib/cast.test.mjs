@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { typedUnits, scrub, scrubEvents, coalesce, serialize, castText, castSeconds, keys, resolveSend, castHeader, verify, unwrapped, secretsEnv, maskRedraw, recordCast, blankEvents, fastForward, MASK as MASK_TEXT } from './cast.mjs';
+import { typedUnits, scrub, scrubEvents, coalesce, serialize, castText, castSeconds, keys, resolveSend, castHeader, verify, unwrapped, secretsEnv, maskRedraw, recordCast, blankEvents, fastForward, excerpt, MASK as MASK_TEXT } from './cast.mjs';
 
 const KEY = 'sk-' + 'live' + '0123456789abcdefghijklmn';
 const LONG = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo' + 'wMTIzNDU2Nzg5YWJjZGVmZ2hpams=';
@@ -359,4 +359,27 @@ test('recordCast returns the real-time events next to the fast-forwarded ones', 
   };
   assert.ok(gap(r.events) <= 0.15, `cut gap ${gap(r.events)}`);
   assert.ok(gap(r.realtime) >= 1.4, `real-time gap ${gap(r.realtime)}`);
+});
+
+// A teaser is a few sections of a take, back to back. Each starts at the screen clear before its marker (a card's
+// first chunk), so it never opens on a half-drawn screen.
+test('excerpt starts a section at the screen clear before its marker and ends on its to marker', () => {
+  const ev = [[0, '\x1b[2Jcard A'], [1, 'title A'], [2, 'body A'], [3, 'end A'], [4, 'tail A'],
+    [10, '\x1b[2Jcard B'], [11, 'title B'], [12, 'end B']];
+  assert.deepEqual(excerpt(ev, [{ from: 'title A', to: 'end A', holdMs: 500 }, { from: 'title B', to: 'end B', holdMs: 0 }]),
+    [[0, '\x1b[2Jcard A'], [1, 'title A'], [2, 'body A'], [3, 'end A'], [3.5, '\x1b[2Jcard B'], [4.5, 'title B'], [5.5, 'end B']]);
+});
+
+test('excerpt caps idle gaps, then plays a section faster by its speed', () => {
+  const ev = [[0, '\x1b[2Ja'], [10, 'b'], [11, 'c']];
+  assert.deepEqual(excerpt(ev, [{ from: 'a', to: 'c', speed: 2, holdMs: 0 }], { idle: 2 }), [[0, '\x1b[2Ja'], [1, 'b'], [1.5, 'c']]);
+});
+
+test('excerpt holds the last frame with an empty event', () => {
+  assert.deepEqual(excerpt([[0, '\x1b[2Ja'], [1, 'b']], [{ from: 'a', to: 'b', holdMs: 4000 }]), [[0, '\x1b[2Ja'], [1, 'b'], [5, '']]);
+});
+
+test('excerpt throws on a missing marker or no screen clear before it', () => {
+  assert.throws(() => excerpt([[0, '\x1b[2Ja']], [{ from: 'a', to: 'zz' }]), /marker "zz" never appeared/);
+  assert.throws(() => excerpt([[0, 'a'], [1, 'b']], [{ from: 'b', to: 'b' }]), /no screen clear before "b"/);
 });

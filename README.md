@@ -1,5 +1,6 @@
 # openshell-driver-kyma
 
+[![Documentation](https://img.shields.io/badge/docs-st--gr.github.io%2Fopenshell--driver--kyma-0F766E?logo=readthedocs&logoColor=white)](https://st-gr.github.io/openshell-driver-kyma/)
 [![branch-checks](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/branch-checks.yml/badge.svg)](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/branch-checks.yml)
 [![helm-lint](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/helm-lint.yml/badge.svg)](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/helm-lint.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -20,6 +21,8 @@ for you alone, reached through a port-forward, with Claude Code on your SAP AI
 Core models or an Anthropic API key. Run the script again and the same release
 opens to your team on the cluster's Kyma domain, with logins through SAP Cloud
 Identity Services.
+
+[![Recording: the setup script installs OpenShell on Kyma, a sandbox refuses connections its policy does not grant, and Claude Code answers through SAP AI Core](screencast/videos/hero/teaser.svg)](https://st-gr.github.io/openshell-driver-kyma/videos)
 
 ![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](docs/diagrams/architecture-light.svg#gh-light-mode-only)
 ![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](docs/diagrams/architecture-dark.svg#gh-dark-mode-only)

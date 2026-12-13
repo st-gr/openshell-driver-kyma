@@ -8,5 +8,10 @@
     "test": "node --test lib/*.test.mjs",
     "map": "node redact-map.mjs",
     "cast": "node cast.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@xterm/headless": "6.0.0",
+    "svg-term": "1.1.3"
   }
 }

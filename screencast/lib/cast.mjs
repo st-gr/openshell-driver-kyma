@@ -115,6 +115,32 @@ export function fastForward(events, { from, to, factor: given, seconds }) {
   });
 }
 
+// A teaser: sections of a take, back to back. A section starts at the screen clear at or before the first event
+// holding `from` (a card's first chunk), so it never opens on a half-drawn screen, and ends on the first later event
+// holding `to`. Its gaps are capped at `idle` seconds, then divided by `speed`; `holdMs` keeps its last frame before
+// the next section (after the last one, an empty event makes the hold part of the recording).
+export function excerpt(events, sections, { idle = 2 } = {}) {
+  const out = [];
+  let t = 0;
+  sections.forEach(({ from, to, speed = 1, holdMs = 1000 }, n) => {
+    const mark = events.findIndex(([, s]) => s.includes(from));
+    if (mark < 0) throw new Error(`excerpt marker "${from}" never appeared`);
+    let start = mark;
+    while (start >= 0 && !events[start][1].includes('\x1b[2J')) start--;
+    if (start < 0) throw new Error(`excerpt: no screen clear before "${from}"`);
+    const rel = events.slice(mark).findIndex(([, s]) => s.includes(to));
+    if (rel < 0) throw new Error(`excerpt marker "${to}" never appeared`);
+    const end = mark + rel;
+    for (let i = start; i <= end; i++) {
+      if (i > start) t += Math.min(events[i][0] - events[i - 1][0], idle) / speed;
+      out.push([Math.round(t * 1000) / 1000, events[i][1]]);
+    }
+    t += holdMs / 1000;
+    if (n === sections.length - 1 && holdMs > 0) out.push([Math.round(t * 1000) / 1000, '']);
+  });
+  return out;
+}
+
 export const castText = (events) => events.map(([, s]) => s).join('');
 export const serialize = (header, events) => [JSON.stringify(header), ...events.map(([t, s]) => JSON.stringify([Math.round(t * 1000) / 1000, 'o', s]))].join('\n') + '\n';
 export function castSeconds(text) {
