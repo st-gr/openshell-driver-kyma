@@ -53,7 +53,6 @@ const download = [
 const setup = [
   `[ -n "$KUBECONFIG" ] && [ -r "$SAP_AI_CORE_SERVICE_KEY_FILE" ] || { echo "set KUBECONFIG and SAP_AI_CORE_SERVICE_KEY_FILE"; exit 1; }`,
   'find "$HOME" -mindepth 1 -delete; chmod 700 "$HOME"',
-  'set +m', // no job-control notices ("[1] 12345") for the backgrounded port-forward
   '(umask 077 && cp "$SAP_AI_CORE_SERVICE_KEY_FILE" "$HOME/service-key.json")',
   'mkdir -p "$HOME/.kube" && ln -s "$KUBE_CACHE" "$HOME/.kube/cache"',
   'mkdir -p "$HOME/.release"',
