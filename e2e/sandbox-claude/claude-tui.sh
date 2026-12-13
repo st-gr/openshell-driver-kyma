@@ -20,6 +20,12 @@
 #    write ~/.claude.json on first run for onboarding state. Without
 #    HOME=/tmp, claude silently exits.
 # 2. The ~/.claude.json skeleton skips the onboarding screen for the TUI.
+# 3. The first copy of the skeleton approves the provider's key in
+#    ANTHROPIC_API_KEY (Claude Code keeps the last 20 characters of an
+#    approved key). Otherwise Claude Code asks whether to use it, with
+#    "No" as the default, and "No" leaves it without a key. The skeleton
+#    holds no key of its own: a saved key there made Claude Code warn
+#    that the environment's key overrides it.
 set -eu
 
 # The supervisor injects HOME=/home/sandbox but filesystem_policy makes
@@ -29,7 +35,15 @@ set -eu
 export HOME=/tmp
 mkdir -p "$HOME"
 
-[ -f "$HOME/.claude.json" ] || cp /etc/openshell/skel/claude.json "$HOME/.claude.json"
+if [ ! -f "$HOME/.claude.json" ]; then
+    node -e '
+        const fs = require("fs");
+        const config = JSON.parse(fs.readFileSync("/etc/openshell/skel/claude.json", "utf8"));
+        const key = process.env.ANTHROPIC_API_KEY || "";
+        if (key) config.customApiKeyResponses = { approved: [key.slice(-20)], rejected: [] };
+        fs.writeFileSync(process.argv[1], JSON.stringify(config, null, 2) + "\n", { mode: 0o600 });
+    ' "$HOME/.claude.json"
+fi
 
 export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="${CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:-1}"
 
