@@ -6,6 +6,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.1] — 2026-12-13
+
 ### Fixed
 
 - **Claude Code streams through the bridge again.** SAP AI Core streams an
