@@ -1,0 +1,23 @@
+{{- /*
+Upstream v0.1.11's storage-class-preflight.yaml, for this chart's one PVC that
+relies on the cluster default StorageClass: the gateway's SQLite PVC
+(gateway-db-pvc.yaml) with no gateway.dbPersistence.storageClassName.
+*/ -}}
+{{- if and .Release.IsInstall .Values.storageClass.preflight.enabled .Values.gateway.enabled
+    (eq (include "openshell-driver-kyma.gatewayDbMode" .) "sqlite")
+    (not .Values.gateway.dbPersistence.storageClassName) }}
+{{- $classes := lookup "storage.k8s.io/v1" "StorageClass" "" "" }}
+{{- /* Offline Helm renders return an empty map. A live list has an items field. */ -}}
+{{- if hasKey $classes "items" }}
+{{- $hasDefault := false }}
+{{- range $classes.items }}
+{{- $annotations := .metadata.annotations | default dict }}
+{{- if or (eq (get $annotations "storageclass.kubernetes.io/is-default-class") "true") (eq (get $annotations "storageclass.beta.kubernetes.io/is-default-class") "true") }}
+{{- $hasDefault = true }}
+{{- end }}
+{{- end }}
+{{- if not $hasDefault }}
+{{- fail "The cluster has no default StorageClass. Set gateway.dbPersistence.storageClassName for the gateway SQLite PVC. If you are reusing a retained PVC or managing the backing storage yourself, set storageClass.preflight.enabled=false." }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -6,6 +6,43 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-13
+
+### Changed
+
+- **Upstream OpenShell v0.1.10 → v0.1.12**: crates, chart `upstream.version`, and the
+  gateway, supervisor and sandbox-runtime digests. Synced by hand; it supersedes the
+  weekly sync's v0.1.11 pull request, whose cert-manager smoke failed (see Fixed).
+  - **`kube` 5.2.0**, upstream's version, so the driver still links one Kubernetes
+    client stack with upstream's driver.
+  - The driver mirrors upstream's new `warm_pool` setting at its default (off), as
+    upstream's own driver binary does.
+  - **Install the v0.1.12 CLI** with this release; the install docs and tutorials
+    name it. Since CLI 0.1.11, a gateway name given through `OPENSHELL_GATEWAY`
+    is ignored when `--gateway-endpoint` is on the command line and the name is not
+    registered for that endpoint: pass both as flags, or register the gateway with
+    `openshell gateway add`.
+- **Narrower SSH-ingress rights**, as upstream v0.1.11: the ClusterRole rule for the
+  managed SSH-ingress NetworkPolicy grants only `patch`, on the policy name
+  `openshell-sandbox-ssh`; `get` and `create` come from the shared NetworkPolicy rule.
+
+### Added
+
+- **`storageClass.preflight.enabled`** (upstream v0.1.11, off by default). On a fresh
+  install whose gateway SQLite PVC names no `gateway.dbPersistence.storageClassName`,
+  the install fails when the cluster has no default StorageClass, instead of leaving
+  the PVC Pending. The Helm identity must be allowed to list StorageClasses.
+- A `gateway.extraVolumeMounts` entry at `/tmp` now replaces the chart's own
+  `gateway-tmp` emptyDir there, as upstream v0.1.11 does, instead of a second mount at
+  the same path.
+
+### Fixed
+
+- **The interop and parity smokes pass `--gateway` on the command line** next to
+  `--gateway-endpoint`. With the name in `OPENSHELL_GATEWAY`, CLI 0.1.11 named the
+  gateway after its URL and looked for the client certificate there, so every smoke
+  against the TLS gateway failed with "failed to read TLS CA".
+
 ## [0.16.1] — 2026-12-13
 
 ### Fixed

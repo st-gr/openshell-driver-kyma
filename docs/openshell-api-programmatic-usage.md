@@ -1,9 +1,9 @@
 # Programmatic OpenShell API usage
 
-> **Written for upstream OpenShell v0.1.10 / chart 0.16.1.** The Python sample
+> **Written for upstream OpenShell v0.1.12 / chart 0.17.0.** The Python sample
 > below is verified: its requests are built from stubs generated from the
-> v0.1.8 protos (every message it uses is unchanged in v0.1.9 and v0.1.10, which
-> only added fields and RPCs), and it ran live on
+> v0.1.8 protos (every message it uses is unchanged in v0.1.9 through v0.1.12,
+> which only added fields and RPCs), and it ran live on
 > 2026-11-15 against a 0.14.0 release through `gatewayIngress` with an OIDC bearer
 > token, and on 2026-11-14 against a scratch 0.13.0 release with a client
 > certificate over a port-forward.
@@ -37,8 +37,8 @@ gRPC-Web and no Connect protocol: a browser client needs its own gRPC-Web
 proxy, which this chart does not provide.
 
 - Package: `openshell.v1`
-- Service: `OpenShell` (94 RPCs in v0.1.10, which added workspace secrets and provider access tokens), plus `SandboxUpdates` and `ServiceDiscovery`, all in
-  [`proto/openshell.proto`](https://github.com/ai-openshell/openshell/blob/v0.1.10/proto/openshell.proto)
+- Service: `OpenShell` (95 RPCs in v0.1.12; v0.1.10 added workspace secrets and provider access tokens, v0.1.12 `SetSecretRefreshUse`), plus `SandboxUpdates` and `ServiceDiscovery`, all in
+  [`proto/openshell.proto`](https://github.com/ai-openshell/openshell/blob/v0.1.12/proto/openshell.proto)
 - Server reflection is on, so `grpcurl` can list and describe methods without
   the proto files (see [`grpc-without-cli.md`](grpc-without-cli.md)).
 
@@ -160,7 +160,7 @@ four files at the tag your gateway runs:
 ```bash
 mkdir -p proto gen
 for f in openshell datamodel sandbox options; do
-  curl -fsSL "https://raw.githubusercontent.com/ai-openshell/openshell/v0.1.10/proto/$f.proto" \
+  curl -fsSL "https://raw.githubusercontent.com/ai-openshell/openshell/v0.1.12/proto/$f.proto" \
     -o "proto/$f.proto"
 done
 ```
@@ -207,7 +207,7 @@ Save it as `sample.py` next to the `gen/` directory:
 #!/usr/bin/env python3
 """List sandboxes, create one, wait for Ready, exec `echo hello`, delete it.
 
-Stubs generated from upstream OpenShell v0.1.10 protos into ./gen.
+Stubs generated from upstream OpenShell v0.1.12 protos into ./gen.
 """
 import os
 import sys
@@ -383,7 +383,7 @@ Points worth knowing about the request shapes:
 
 These snippets use the sample's `pb`, `dm`, `ws()`, stub and metadata, and the
 file snippets also `import io, tarfile`. They are checked against the v0.1.9
-stubs like the sample (the messages they use are unchanged in v0.1.10).
+stubs like the sample (the messages they use are unchanged through v0.1.12).
 
 ### Credentials: providers
 
@@ -475,7 +475,7 @@ def upload_stream(stub, md, name, payload, remote_path):
 
 `ForwardTcp` is a bidirectional stream of `TcpForwardFrame`s. The first frame
 is `init` with the sandbox, its workspace and the target; after that both
-sides send `data` bytes. In v0.1.10 the TCP target must be a loopback address
+sides send `data` bytes. Since v0.1.10 the TCP target must be a loopback address
 inside the sandbox (`127.0.0.1`, `::1` or `localhost`):
 
 ```python
@@ -497,7 +497,7 @@ A shorter Node version of the same flow with plain
 same four proto files at runtime with `@grpc/proto-loader`. `keepCase: true`
 keeps the proto field names (`workspace_scope`, `follow_status`, ...), so they
 match the Python sample. This sample has not been run; the field names are
-those of the v0.1.9 protos (unchanged in v0.1.10).
+those of the v0.1.9 protos (unchanged through v0.1.12).
 
 ```typescript
 import * as grpc from "@grpc/grpc-js";
@@ -571,7 +571,7 @@ main();
 
 ## References
 
-- Upstream protos at v0.1.10: <https://github.com/ai-openshell/openshell/tree/v0.1.10/proto>
+- Upstream protos at v0.1.12: <https://github.com/ai-openshell/openshell/tree/v0.1.12/proto>
 - Upstream project: <https://github.com/ai-openshell/openshell>
 - [`grpc-without-cli.md`](grpc-without-cli.md): `grpcurl` and reflection
 - [`production-deployment.md`](production-deployment.md): OIDC, TLS, mTLS and `gatewayIngress`

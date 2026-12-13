@@ -249,6 +249,7 @@ pub fn compute_config(
 ) -> KubernetesComputeConfig {
     let supervisor_otlp = args.otlp.supervisor_otlp();
     KubernetesComputeConfig {
+        warm_pool: openshell_driver_kubernetes::config::WarmPoolSettings::default(),
         supervisor_topology: None,
         shared_supervisor: None,
         allow_driver_config: args.admission_config_json.allow_driver_config,
