@@ -6,7 +6,7 @@ import secrets
 from openshell_kyma_setup import actions, cluster, preflight, values
 from openshell_kyma_setup.errors import Aborted, ContextMismatch, SetupError
 from openshell_kyma_setup.mask import mask, mask_context
-from openshell_kyma_setup.nextsteps import cli_hint, next_steps_team, next_steps_try  # noqa: F401
+from openshell_kyma_setup.nextsteps import cli_hint, free_local_port, next_steps_team, next_steps_try  # noqa: F401
 from openshell_kyma_setup.prompts import AnswersPrompter, ask_all, review
 from openshell_kyma_setup.questions import team_questions, try_questions  # noqa: F401
 
@@ -166,7 +166,8 @@ def run_try(runner, prompter, info, out, answers=None):
         actions.apply_secret(runner, ns, name, data_)
     actions.write_values(values_path, data)
     actions.helm_install(runner, release, ns, values_path, info.chart_version)
-    text = next_steps_try(release, ns, "%s-anthropic" % release, values.fullname(release))
+    text = next_steps_try(release, ns, "%s-anthropic" % release, values.fullname(release),
+                          local_port=free_local_port())
     _finish(out, runner, info, steps_path, text)
     return 0
 

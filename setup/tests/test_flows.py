@@ -58,6 +58,10 @@ class FlowTestCase(unittest.TestCase):
                              return_value=DEPLOYMENTS)
         self.deployments = patcher.start()
         self.addCleanup(patcher.stop)
+        # The suggested local port depends on this machine; the flows take it as given.
+        patcher = mock.patch("openshell_kyma_setup.flows.free_local_port", return_value=8080)
+        self.local_port = patcher.start()
+        self.addCleanup(patcher.stop)
         with open("sk.json", "w") as f:
             json.dump({"clientid": "cid", "clientsecret": CS, "url": "https://auth.example",
                        "serviceurls": {"AI_API_URL": "https://api.example"}}, f)
@@ -112,6 +116,15 @@ class TryTests(FlowTestCase):
         self.assertIn("kubectl -n openshell-system port-forward svc/ods-openshell-driver-kyma 8080:8080", text)
         self.assertIn("--provider ods-anthropic", text)
         self.assertIn("full commands: openshell-kyma/ods-next-steps.txt", out)
+
+    def test_try_steps_suggest_a_free_local_port(self):
+        self.local_port.return_value = 8091
+        code, runner, out = self.run_cli(SAP)
+        self.assertEqual(code, 0, out)
+        with open("openshell-kyma/ods-next-steps.txt") as f:
+            text = f.read()
+        self.assertIn("port-forward svc/ods-openshell-driver-kyma 8091:8080", text)
+        self.assertIn("http://127.0.0.1:8091 --name ods-local", text)
 
     def test_try_installs_missing_controller_first(self):
         r = base_responses()
