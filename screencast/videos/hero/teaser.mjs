@@ -12,8 +12,9 @@ export const teaser = {
     // Inside the sandbox nothing gets out that the policy does not grant.
     { from: 'the network is closed', to: 'the network is closed', holdMs: 1200 },
     { from: 'curl -sS --max-time 10 https://example.com', to: 'github.com port 443', speed: 1.5, holdMs: 1500 },
-    // Claude Code answers through the SAP AI Core service key.
+    // Claude Code answers through the SAP AI Core service key, up to its "… for 4s · done" line (the answer's own
+    // words change with every take).
     { from: 'granted: the Claude models', to: 'granted: the Claude models', holdMs: 1200 },
-    { from: 'I trust', to: 'third-party', speed: 2.5, holdMs: 5000 }
+    { from: 'I trust', to: 'done', speed: 2.5, holdMs: 5000 }
   ]
 };
