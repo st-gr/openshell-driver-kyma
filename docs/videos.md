@@ -1,9 +1,26 @@
 ---
 title: Videos
-description: Claude Code in an OpenShell sandbox on sail-proxy; screencasts of the setup follow.
+description: The setup script, a sandbox and Claude Code from download to answer; Claude Code in an OpenShell sandbox on sail-proxy.
 ---
 
+<script setup>
+import { defineClientComponent } from 'vitepress';
+
+// The player touches the DOM when it loads, so it is left out of the server render, as on the home page.
+const HeroTerminal = defineClientComponent(() => import('./.vitepress/theme/components/HeroTerminal.vue'));
+</script>
+
 # Videos
+
+## From download to Claude Code
+
+The recording from the home page: the setup script is downloaded and checked
+against its checksum and installs OpenShell; a sandbox refuses the connections its
+policy does not grant; Claude Code answers through your SAP AI Core service key.
+It plays the image pull in about a second; switch on **Real time** to watch the
+same take at its recorded pace.
+
+<HeroTerminal inline />
 
 A video for each stage, trying it and opening it to your team, follows here.
 

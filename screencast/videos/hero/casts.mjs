@@ -46,7 +46,7 @@ const download = [
   // Pasted, as from docs/try-it.md; the URL on a line of its own so it does not wrap at 110 columns.
   { cmd: `curl -fsSLO \\\n  ${DOWNLOAD}/openshell-kyma-setup.pyz`, paste: true, holdMs: 900 },
   { cmd: `curl -fsSLO \\\n  ${DOWNLOAD}/openshell-kyma-setup.pyz.sha256`, paste: true, holdMs: 900 },
-  { cmd: 'shasum -a 256 -c openshell-kyma-setup.pyz.sha256', holdMs: 1200 }
+  { cmd: 'shasum -a 256 -c openshell-kyma-setup.pyz.sha256', paste: true, holdMs: 1200 }
 ];
 
 // Hidden: a fresh scratch home with the key copy (mode 600) and the setup script built as the release builds it.
@@ -78,16 +78,19 @@ export const casts = {
   rehearsal: { ...common, setup, commands: [...download, { cmd: 'python3 openshell-kyma-setup.pyz', timeoutMs: 60000, holdMs: 2000, input: [{ ...answers[0], send: 'n<enter>' }, { waitFor: 'Namespace', send: '<enter>' }, { waitFor: 'Helm release name', send: '<enter>' }] }] },
   hero: { ...common, setup, timeoutMs: 900000, commands: [
     ...download,
-    { cmd: 'python3 openshell-kyma-setup.pyz', timeoutMs: 900000, holdMs: 2500, input: answers },
+    { cmd: 'python3 openshell-kyma-setup.pyz', paste: true, timeoutMs: 900000, holdMs: 2500, input: answers },
     { card: { title: 'CONNECT', subtitle: 'reach the gateway, then start a sandbox' } },
-    { cmd: `kubectl -n ${NAMESPACE} port-forward \\\n  svc/${RELEASE}-openshell-driver-kyma ${LOCAL_PORT}:8080 >/dev/null 2>&1 &`, holdMs: 3000 },
-    { cmd: `openshell gateway add http://127.0.0.1:${LOCAL_PORT} --name ${RELEASE}-local`, holdMs: 1500 },
-    { cmd: `openshell --gateway ${RELEASE}-local sandbox create --name first --provider ${RELEASE}-anthropic \\\n  --from ghcr.io/st-gr/sandbox-claude:latest --detach`, timeoutMs: 300000, holdMs: 1500 },
-    { cmd: `openshell --gateway ${RELEASE}-local sandbox connect first`, timeoutMs: 300000, holdMs: 1000 },
+    // Long commands appear at once, as pasted from the docs: watching them typed key by key is dead time.
+    { cmd: `kubectl -n ${NAMESPACE} port-forward \\\n  svc/${RELEASE}-openshell-driver-kyma ${LOCAL_PORT}:8080 >/dev/null 2>&1 &`, paste: true, holdMs: 2000 },
+    { cmd: `openshell gateway add http://127.0.0.1:${LOCAL_PORT} --name ${RELEASE}-local`, paste: true, holdMs: 1500 },
+    // The image pull and the sandbox's start (about a minute) play in 1 s, up to the sandbox's own prompt.
+    { cmd: `openshell --gateway ${RELEASE}-local sandbox create --name first --provider ${RELEASE}-anthropic \\\n  --from ghcr.io/st-gr/sandbox-claude:latest --detach`, paste: true, timeoutMs: 300000, holdMs: 1500,
+      fastForward: { from: 'Requesting sandbox', to: 'sandbox@', seconds: 1 } },
+    { cmd: `openshell --gateway ${RELEASE}-local sandbox connect first`, paste: true, timeoutMs: 300000, holdMs: 1000 },
     // Inside the sandbox from here: its shell answers Ctrl-L after each card.
     { card: { title: 'DENIED\nBY DEFAULT', subtitle: 'inside the sandbox the network is closed: only what the policy grants gets out' } },
-    { cmd: 'curl -sS --max-time 10 https://example.com', timeoutMs: 30000, holdMs: 1500 },
-    { cmd: 'curl -sS --max-time 10 https://github.com', timeoutMs: 30000, holdMs: 2000 },
+    { cmd: 'curl -sS --max-time 10 https://example.com', paste: true, timeoutMs: 30000, holdMs: 1500 },
+    { cmd: 'curl -sS --max-time 10 https://github.com', paste: true, timeoutMs: 30000, holdMs: 2000 },
     { card: { title: 'CLAUDE\nCODE', subtitle: 'granted: the Claude models of your SAP AI Core service key' } },
     // Claude Code's own interface. A new sandbox asks one thing first: trust the folder (default No, so Down);
     // the image's wrapper has already approved the provider's key. The answer is taken as finished a few seconds

@@ -97,14 +97,17 @@ export function coalesce(events, gapMs = 50) {
 }
 
 // A long stretch (an image pull) played faster: the gaps from the first event holding `from` to the first later event
-// holding `to` are divided by `factor`, and everything after moves earlier by the time saved. A marker that never
-// appears throws, so a changed output cannot ship the stretch at full length.
-export function fastForward(events, { from, to, factor }) {
+// holding `to` are divided by `factor`, and everything after moves earlier by the time saved. `seconds` instead of
+// `factor` squeezes the stretch to that length, whatever it took on this run (a stretch already shorter stays). A
+// marker that never appears throws, so a changed output cannot ship the stretch at full length.
+export function fastForward(events, { from, to, factor: given, seconds }) {
   const start = events.findIndex(([, s]) => s.includes(from));
   if (start < 0) throw new Error(`fast-forward marker "${from}" never appeared`);
   const rel = events.slice(start + 1).findIndex(([, s]) => s.includes(to));
   if (rel < 0) throw new Error(`fast-forward marker "${to}" never appeared`);
   const end = start + 1 + rel;
+  const length = events[end][0] - events[start][0];
+  const factor = seconds === undefined ? given : Math.max(1, length / seconds);
   let saved = 0;
   return events.map(([t, s], i) => {
     if (i > start && i <= end) saved += (t - events[i - 1][0]) * (1 - 1 / factor);
@@ -308,6 +311,8 @@ export async function recordCast(def, { map = {}, env: outer = process.env, log 
     e.raw = raw; throw e;
   } finally { if (child.exitCode === null) child.kill('SIGKILL'); }
   if (err.trim()) throw new Error(`pty host: ${err.trim().split('\n')[0]}`);
-  const events = forwards.reduce((ev, ff) => fastForward(ev, ff), scrubEvents(coalesce(raw.map(([t, s, r]) => [t, r ? maskRedraw(s, r) : s])), map, typed).filter(([, s]) => s));
-  return { header: castHeader({ cols, rows, title }), events, misses: verify(events, map, typed, cols), raw };
+  // realtime: the same take before any fast-forward, for a viewer who wants to see how long it really takes.
+  const realtime = scrubEvents(coalesce(raw.map(([t, s, r]) => [t, r ? maskRedraw(s, r) : s])), map, typed).filter(([, s]) => s);
+  const events = forwards.reduce((ev, ff) => fastForward(ev, ff), realtime);
+  return { header: castHeader({ cols, rows, title }), events, realtime, misses: verify(events, map, typed, cols), raw };
 }

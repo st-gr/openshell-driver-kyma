@@ -297,6 +297,18 @@ test('fastForward divides the gaps between the markers and pulls the rest forwar
     [[0, '$ '], [1, 'Pulling gateway'], [2, '…'], [3, 'Pulled'], [4, '$ ']]);
 });
 
+// An image pull takes a different time on every run: `seconds` gives the stretch a length instead of a factor.
+test('fastForward with seconds squeezes the stretch to that length', () => {
+  const ev = [[0, '$ '], [1, 'Pulling gateway'], [21, '…'], [41, 'Pulled'], [42, '$ ']];
+  assert.deepEqual(fastForward(ev, { from: 'Pulling', to: 'Pulled', seconds: 2 }),
+    [[0, '$ '], [1, 'Pulling gateway'], [2, '…'], [3, 'Pulled'], [4, '$ ']]);
+});
+
+test('fastForward with seconds leaves a stretch that is already short', () => {
+  const ev = [[0, 'Pulling'], [0.5, 'Pulled'], [1, '$ ']];
+  assert.deepEqual(fastForward(ev, { from: 'Pulling', to: 'Pulled', seconds: 2 }), ev);
+});
+
 test('fastForward throws when a marker is missing', () => {
   assert.throws(() => fastForward([[0, 'a']], { from: 'Pulling', to: 'Pulled', factor: 4 }), /marker "Pulling" never appeared/);
 });
@@ -334,4 +346,17 @@ test('the label rule sees through a cursor move between the label and the value'
   assert.ok(!out.includes(value));
   assert.ok(out.includes(`\x1b[22G${MASK_TEXT}`));
   assert.deepEqual(verify([[0, out]], {}, [], 110), []);
+});
+
+// The cut and the real-time version come from one take: `realtime` is the same events before any fast-forward.
+test('recordCast returns the real-time events next to the fast-forwarded ones', async () => {
+  const r = await recordCast({ cols: 80, rows: 10, env: { HOME: tmpdir() }, commands: [
+    { cmd: 'echo Pul""ling; sleep 1.5; echo Pul""led', holdMs: 100, fastForward: { from: 'Pulling', to: 'Pulled', seconds: 0.1 } }
+  ] });
+  const gap = (events) => {
+    const a = events.find(([, s]) => s.includes('Pulling'))[0];
+    return events.find(([t, s]) => t >= a && s.includes('Pulled'))[0] - a;
+  };
+  assert.ok(gap(r.events) <= 0.15, `cut gap ${gap(r.events)}`);
+  assert.ok(gap(r.realtime) >= 1.4, `real-time gap ${gap(r.realtime)}`);
 });

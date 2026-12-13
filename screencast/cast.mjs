@@ -37,6 +37,11 @@ for (const name of names) {
     if (r.misses.length) throw new Error(`redaction miss: ${r.misses.join(', ')} (raw output kept in out/${video}/casts/${name}.raw.log)`);
     const dir = join(here, 'videos', video, 'casts'); mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${name}.cast`), serialize(r.header, blankEvents(r.events, def.blank)));
+    // A cast with fast-forwarded stretches also gets its real-time version, without the 2 s cap on idle gaps.
+    if ((def.commands ?? []).some((c) => c && c.fastForward)) {
+      const { idle_time_limit: _cap, ...header } = r.header;
+      writeFileSync(join(dir, `${name}.realtime.cast`), serialize(header, blankEvents(r.realtime, def.blank)));
+    }
     console.log(`cast ${video}/${name}: ${r.events.length} events, ${r.events[r.events.length - 1][0].toFixed(1)} s`);
   } catch (e) {
     failed++;
