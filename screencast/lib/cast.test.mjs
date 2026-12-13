@@ -13,7 +13,7 @@ const LONG = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo' + 'wMTIzNDU2Nzg5YWJjZGVmZ2hpa
 
 test('scrub applies the map, then masks labelled secrets, key values and long tokens', () => {
   assert.equal(scrub('host real.example.internal up', { 'real.example.internal': 'demo.example.com' }), 'host demo.example.com up');
-  assert.equal(scrub('OAUTH2_PROXY_COOKIE_SECRET=abcdefgh12345678', {}), 'OAUTH2_PROXY_COOKIE_SECRET=••••••••');
+  assert.equal(scrub('OAUTH2_PROXY_COOKIE_SECRET=EXAMPLEabcdefgh1234', {}), 'OAUTH2_PROXY_COOKIE_SECRET=••••••••');
   assert.equal(scrub('  Client Secret: ******** done', {}), '  Client Secret: •••••••• done');
   assert.equal(scrub(`Bearer ${KEY}`, {}), 'Bearer sk-demo-00000000000000000000');
   assert.equal(scrub(`KYMA_DEPLOY_CONFIG=${LONG}`, {}), 'KYMA_DEPLOY_CONFIG=<redacted>');
@@ -24,7 +24,7 @@ test('scrub applies the map, then masks labelled secrets, key values and long to
   // A label never reaches over a line break, and a bracketed placeholder or a rule line is not a value.
   assert.equal(scrub('All security tokens validated\r\n\r\n=====================', {}), 'All security tokens validated\r\n\r\n=====================');
   assert.equal(scrub('   - Password: [User-provided password]', {}), '   - Password: [User-provided password]');
-  assert.equal(scrub('   - Password: abcdefgh12345678', {}), '   - Password: ••••••••');
+  assert.equal(scrub('   - Password: EXAMPLEabcdefgh1234', {}), '   - Password: ••••••••');
   // Only a bracketed run with a space and an all-= run are exempt; any other value starting with [ or = is masked.
   assert.equal(scrub('Password: [' + 'hunter2' + 'hunter2]', {}), 'Password: ••••••••');
   assert.equal(scrub('TOKEN==' + 'hunter2' + 'hunter2x', {}), 'TOKEN=••••••••');
