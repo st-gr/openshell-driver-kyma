@@ -111,6 +111,15 @@ RUN chmod 755 /usr/local/bin/claude /etc/openshell/skel/claude.json \
 # verified here, so that is deliberately left alone.
 RUN rm -f /home/sandbox/.profile /home/sandbox/.bashrc /home/sandbox/.bash_logout
 
+# A prompt of its own inside the sandbox, so a command typed there is not
+# mistaken for one on the laptop: user@host in amber, the directory in blue.
+# The stock ~/.bashrc that would colour it is gone (above), and Debian's
+# /etc/bash.bashrc sets a plain one; a line after it wins, in interactive and
+# login shells alike (/etc/profile reads bash.bashrc).
+RUN printf '%s\n' \
+      "PS1='\[\e[38;2;251;191;36m\]\u@\h\[\e[0m\]:\[\e[38;2;96;165;250m\]\w\[\e[0m\]\\$ '" \
+      >> /etc/bash.bashrc
+
 # Drop back to the unprivileged sandbox user; the supervisor runs the
 # agent as this UID via policy.process.run_as_user.
 USER sandbox
