@@ -7,6 +7,7 @@ pub mod error_mapper;
 pub mod handlers;
 pub mod model_resolver;
 pub mod sap_auth;
+pub mod sse;
 pub mod translator;
 
 pub use config::{Config, SapServiceKey};

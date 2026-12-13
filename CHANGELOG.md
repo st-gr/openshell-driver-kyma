@@ -6,6 +6,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Claude Code streams through the bridge again.** SAP AI Core streams an
+  answer as `data:` lines without `event:` names, and Anthropic's SDK reads
+  named events only, so Claude Code saw an empty stream, printed "Streaming
+  response ended before any complete data was received" and retried without
+  streaming. The bridge now names each event after its `type`; frames that are
+  already named pass unchanged.
+
 ## [0.16.0] — 2026-11-30
 
 ### Changed

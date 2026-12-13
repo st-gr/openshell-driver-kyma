@@ -7,7 +7,8 @@
 //!     present.
 //!  3. Bridge sets `Content-Type: text/event-stream` on its own response.
 //!  4. Bridge sets `X-Accel-Buffering: no`.
-//!  5. SSE bytes pass through unchanged.
+//!  5. SSE frames that already carry an event name pass through unchanged;
+//!     frames without one get it from their `type` (SAP's real shape).
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -169,4 +170,59 @@ async fn streaming_invoke_upstream_429_translates_to_throttling() {
     let body = to_bytes(resp.into_body(), 1 << 20).await.unwrap();
     let v: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["__type"].as_str().unwrap(), "ThrottlingException");
+}
+
+/// What SAP AI Core really sends (probed 2026-12-12): `data:` lines only, no
+/// `event:` names. Anthropic's SDK reads only named events, so without the
+/// names Claude Code saw an empty stream and retried without streaming.
+#[tokio::main]
+#[test]
+async fn sap_frames_without_event_names_get_them_from_their_type() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/oauth/token"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "access_token": "tok",
+            "expires_in": 3600u64,
+        })))
+        .mount(&server)
+        .await;
+    let sap = "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\"}}\n\n\
+               data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n\
+               data: {\"type\":\"message_stop\"}\n\n";
+    Mock::given(method("POST"))
+        .and(path(
+            "/v2/inference/deployments/dep-opus/invoke-with-response-stream",
+        ))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("Content-Type", "text/event-stream; charset=utf-8")
+                .set_body_string(sap),
+        )
+        .mount(&server)
+        .await;
+
+    let app = router(AppState::new(cfg(&server.uri()), reqwest::Client::new()));
+    let inbound = json!({
+        "model": "claude-opus-4.7",
+        "max_tokens": 32,
+        "messages": [{"role": "user", "content": "hi"}],
+        "stream": true
+    })
+    .to_string();
+    let req = Request::builder()
+        .method("POST")
+        .uri("/v1/messages")
+        .header("content-type", "application/json")
+        .body(Body::from(inbound))
+        .unwrap();
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = to_bytes(resp.into_body(), 1 << 20).await.unwrap();
+    assert_eq!(std::str::from_utf8(&body).unwrap(), fake_sse_bytes_text());
+}
+
+/// `fake_sse_bytes` as text: the same frames, named, as the bridge must send them.
+fn fake_sse_bytes_text() -> String {
+    String::from_utf8(fake_sse_bytes()).unwrap()
 }
