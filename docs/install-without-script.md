@@ -207,7 +207,7 @@ can install the chart directory instead of the OCI chart:
 
 ```bash
 helm install ods oci://ghcr.io/st-gr/charts/openshell-driver-kyma \
-  --version 0.16.0 \
+  --version 0.16.1 \
   --namespace "$NS" \
   -f my-values.yaml \
   --wait --timeout=300s
@@ -679,7 +679,7 @@ lists the upgrade steps.
 
 ## Versions
 
-This tutorial targets chart `openshell-driver-kyma` `0.16.0`, which deploys
+This tutorial targets chart `openshell-driver-kyma` `0.16.1`, which deploys
 upstream OpenShell `v0.1.10`: the gateway, supervisor and sandbox
 runtime images are pinned by digest to that release, and the CLI you install
 in step 4 must be the same release. The agent-sandbox controller is v0.5.2.
