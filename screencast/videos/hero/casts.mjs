@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The home page's terminal, in four sections, each opened by a title card: the setup script is downloaded,
 // checked and installs a release (stage A); the gateway is reached and a sandbox created; inside it, what
-// the policy does not grant is refused; Claude Code, which it does grant, answers in its own interface.
+// the policy does not grant (the open internet) is refused; Claude Code, which it does grant, answers in its own interface.
 // Recorded in a scratch home (screencast/out/hero-home), so the operator's openshell and helm configuration
 // stay untouched; the service key is copied there by a hidden setup step and only its path is ever typed.
 //
@@ -81,15 +81,19 @@ export const casts = {
     { cmd: `openshell --gateway ${RELEASE}-local sandbox create --name first --provider ${RELEASE}-anthropic \\\n  --from ghcr.io/st-gr/sandbox-claude:latest --detach`, timeoutMs: 300000, holdMs: 1500 },
     { cmd: `openshell --gateway ${RELEASE}-local sandbox connect first`, timeoutMs: 300000, holdMs: 1000 },
     // Inside the sandbox from here: its shell answers Ctrl-L after each card.
-    { card: { title: 'DENIED\nBY DEFAULT', subtitle: 'inside the sandbox, only what its policy grants gets through' } },
-    { cmd: 'curl -sS --max-time 10 https://example.com', timeoutMs: 30000, holdMs: 2000 },
-    { cmd: 'touch ~/notes.txt', holdMs: 2000 },
+    { card: { title: 'DENIED\nBY DEFAULT', subtitle: 'inside the sandbox the network is closed: only what the policy grants gets out' } },
+    { cmd: 'curl -sS --max-time 10 https://example.com', timeoutMs: 30000, holdMs: 1500 },
+    { cmd: 'curl -sS --max-time 10 https://github.com', timeoutMs: 30000, holdMs: 2000 },
     { card: { title: 'CLAUDE\nCODE', subtitle: 'granted: the Claude models of your SAP AI Core service key' } },
-    // Claude Code's own interface. The answer is taken as finished a few seconds after it mentions Kubernetes
-    // (the question does not), then /exit returns to the sandbox's shell.
-    { cmd: 'claude', timeoutMs: 240000, holdMs: 2500, input: [
-      { waitFor: /for shortcuts|Try "/, pauseMs: 1200, send: `${PROMPT}<enter>`, timeoutMs: 60000 },
-      { waitFor: /Kubernetes/, pauseMs: 7000, send: '/exit<enter>', timeoutMs: 180000 }
+    // Claude Code's own interface. A new sandbox asks two things first: trust the folder (default No, so Down),
+    // and use the key in the environment, which is the provider's placeholder (default No, so Up). The answer is
+    // taken as finished a few seconds after it mentions Kubernetes (the question does not); /exit then returns to
+    // the sandbox's shell.
+    { cmd: 'claude', timeoutMs: 300000, holdMs: 2500, input: [
+      { waitFor: 'Itrustthisfolder', pauseMs: 1500, send: '<down><enter>', timeoutMs: 60000 },
+      { waitFor: 'DoyouwanttousethisAPIkey', pauseMs: 1500, send: '<up><enter>', timeoutMs: 60000 },
+      { waitFor: 'shift+tab to cycle', pauseMs: 1500, send: `${PROMPT}<enter>`, timeoutMs: 60000 },
+      { waitFor: /Kubernetes/, pauseMs: 9000, send: '/exit<enter>', timeoutMs: 180000 }
     ] }
   ] }
 };

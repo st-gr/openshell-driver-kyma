@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { scrub, scrubEvents, coalesce, serialize, castText, castSeconds, keys, resolveSend, castHeader, verify, unwrapped, secretsEnv, maskRedraw, recordCast, blankEvents, fastForward, MASK as MASK_TEXT } from './cast.mjs';
+import { typedUnits, scrub, scrubEvents, coalesce, serialize, castText, castSeconds, keys, resolveSend, castHeader, verify, unwrapped, secretsEnv, maskRedraw, recordCast, blankEvents, fastForward, MASK as MASK_TEXT } from './cast.mjs';
 
 const KEY = 'sk-' + 'live' + '0123456789abcdefghijklmn';
 const LONG = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo' + 'wMTIzNDU2Nzg5YWJjZGVmZ2hpams=';
@@ -318,4 +318,20 @@ test('a command with paste: true arrives at once, as a reader pasting it from th
   const cast = await recordCast({ cols: 120, rows: 10, env: { HOME: tmpdir() }, commands: [{ cmd, paste: true, holdMs: 0 }] });
   assert.ok(castText(cast.events).includes(cmd));
   assert.ok(cast.events.at(-1)[0] < 2, `took ${cast.events.at(-1)[0]} s; typed at reading pace it would take over 5 s`);
+});
+
+test('typedUnits keeps the escape sequence of a key whole, so a TUI does not read a lone Esc', () => {
+  assert.deepEqual(typedUnits(keys('a<down><enter>b')), ['a', '\x1b[B', '\r', 'b']);
+  assert.deepEqual(typedUnits(keys('<esc>x')), ['\x1b', 'x']);
+  assert.deepEqual(typedUnits('plain'), ['p', 'l', 'a', 'i', 'n']);
+});
+
+// Claude Code asks whether to use the key in its environment and prints a shortened key after the label; the
+// gap between them is a cursor move to a column, not a blank.
+test('the label rule sees through a cursor move between the label and the value', () => {
+  const value = 'sk-' + 'ant-' + '...00_SOME_PLACEHOLDER';
+  const out = scrub(`\x1b[3G\x1b[1mANTHROPIC_API_KEY\x1b[22m:\x1b[22G${value}\n`, {});
+  assert.ok(!out.includes(value));
+  assert.ok(out.includes(`\x1b[22G${MASK_TEXT}`));
+  assert.deepEqual(verify([[0, out]], {}, [], 110), []);
 });

@@ -20,11 +20,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // After the map: a labelled secret value (also the asterisks a masked prompt echoes), then any long token
 // (base64, hex, JWT); a generic rule may hit a harmless digest, which costs nothing. Colour codes and blanks between
-// the label and the value, in any order (inquirer writes `:` code blank code), belong to the label; escape codes alone are no value, nor are a whole local URL (no
+// the label and the value, in any order (inquirer writes `:` code blank code), belong to the label, and so do
+// cursor moves (Ink draws a blank as a move to a column); a colour code may also end the label before its colon; escape codes alone are no value, nor are a whole local URL (no
 // credentials in it; a query or fragment ends the exemption, so a value in it stays masked).
 export const MASK = '••••••••';
 export const SCRUB = [
-  [/((?:secret|password|passwd|token|cookie|api[_ -]?key)[a-z0-9_ -]*[ \t]*[:=](?:[ \t]|\x1b\[[0-9;]*m)*["']?)((?!=+(?![^\s"',;\x1b]))(?!\[[^\]\r\n]* [^\]\r\n]*\])(?!https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^\s\"'@?#]*)?(?=[\s\"',;\x1b]|$))[^\s"',;\x1b][^\s"',;\x1b]{7,})/gi, `$1${MASK}`],
+  [/((?:secret|password|passwd|token|cookie|api[_ -]?key)[a-z0-9_ -]*(?:\x1b\[[0-9;]*m)*[ \t]*[:=](?:[ \t]|\x1b\[[0-9;]*[mCG])*["']?)((?!=+(?![^\s"',;\x1b]))(?!\[[^\]\r\n]* [^\]\r\n]*\])(?!https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^\s\"'@?#]*)?(?=[\s\"',;\x1b]|$))[^\s"',;\x1b][^\s"',;\x1b]{7,})/gi, `$1${MASK}`],
   // A long token in one base64 alphabet, standard (+ /) or URL-safe (- _): a URL path mixes both and stays.
   [/\b(?:[A-Za-z0-9+/]{40,}={0,2}|[A-Za-z0-9_-]{40,}={0,2})/g, '<redacted>']
 ];
@@ -120,6 +121,9 @@ export function castSeconds(text) {
 
 const KEYS = { enter: '\r', down: '\x1b[B', up: '\x1b[A', tab: '\t', space: ' ', esc: '\x1b', 'ctrl-c': '\x03', 'ctrl-d': '\x04', 'ctrl-p': '\x10', 'ctrl-q': '\x11' };
 export const keys = (text) => text.replace(/<([a-z-]+)>/g, (m, k) => (k in KEYS ? KEYS[k] : m));
+// What one key press sends: a character, or a whole escape sequence (an arrow key). Written apart, a TUI reads
+// the ESC of an arrow as the Esc key and the rest as typed text.
+export const typedUnits = (text) => text.match(/\x1b\[[0-9;]*[A-Za-z~]|\x1bO[A-Za-z]|[\s\S]/gu) ?? [];
 const SECRETS_FILE = join(process.env.HOME ?? '', '.config', 'openshell-kyma-docs', 'secrets.env');
 // Values that cannot reach a running session's environment (a token exported after the session started) live in
 // one file outside the tree; it must be private to the owner, and only KEY=value lines count.
@@ -260,7 +264,7 @@ export async function recordCast(def, { map = {}, env: outer = process.env, log 
   };
   const wait = (fn, ms, what) => until(fn, ms, what, alive);
   const prompt = (ms = timeoutMs) => wait(() => /\$ $/.test(buf), ms, 'the prompt');
-  const type = async (text) => { for (const ch of text) { child.stdin.write(ch); await sleep(1000 / CPS); } };
+  const type = async (text) => { for (const unit of typedUnits(text)) { child.stdin.write(unit); await sleep(1000 / CPS); } };
   try {
     await prompt(15000);
     for (const c of setup) { buf = ''; child.stdin.write(`${c}\r`); await prompt(); log(`setup: ${c.split(' ')[0]}`); }
