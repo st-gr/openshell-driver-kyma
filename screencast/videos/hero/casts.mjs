@@ -90,13 +90,11 @@ export const casts = {
     { cmd: 'curl -sS --max-time 10 https://example.com', timeoutMs: 30000, holdMs: 1500 },
     { cmd: 'curl -sS --max-time 10 https://github.com', timeoutMs: 30000, holdMs: 2000 },
     { card: { title: 'CLAUDE\nCODE', subtitle: 'granted: the Claude models of your SAP AI Core service key' } },
-    // Claude Code's own interface. A new sandbox asks two things first: trust the folder (default No, so Down),
-    // and use the key in the environment, which is the provider's placeholder (default No, so Up). The answer is
-    // taken as finished a few seconds after it mentions Kubernetes (the question does not); /exit then returns to
-    // the sandbox's shell.
+    // Claude Code's own interface. A new sandbox asks one thing first: trust the folder (default No, so Down);
+    // the image's wrapper has already approved the provider's key. The answer is taken as finished a few seconds
+    // after it mentions Kubernetes (the question does not); /exit then returns to the sandbox's shell.
     { cmd: 'claude', timeoutMs: 300000, holdMs: 2500, input: [
       { waitFor: 'Itrustthisfolder', pauseMs: 1500, send: '<down><enter>', timeoutMs: 60000 },
-      { waitFor: 'DoyouwanttousethisAPIkey', pauseMs: 1500, send: '<up><enter>', timeoutMs: 60000 },
       { waitFor: 'shift+tab to cycle', pauseMs: 1500, send: `${PROMPT}<enter>`, timeoutMs: 60000 },
       { waitFor: /Kubernetes/, pauseMs: 9000, send: '/exit<enter>', timeoutMs: 180000 }
     ] }
