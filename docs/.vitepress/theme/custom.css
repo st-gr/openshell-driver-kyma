@@ -51,3 +51,8 @@ html.dark img[src$="#gh-light-mode-only"] { display: none; }
   --term-color-14: #5EEAD4;
   --term-color-15: #FFFFFF;
 }
+/* See-through, so the logo behind it (HeroTerminal.vue) shows. The player reads only hex colours and paints
+   the background on a canvas, so the canvas is faded, not the colour; the text is a layer above it. */
+/* The player also sets its height about 32px taller than the terminal; that strip would show unpainted. */
+.ap-wrapper .ap-player.asciinema-player-theme-openshell { background-color: transparent; height: auto !important; }
+.asciinema-player-theme-openshell .ap-term canvas { opacity: 0.84; }

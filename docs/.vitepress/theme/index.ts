@@ -5,6 +5,9 @@ import type { Theme } from 'vitepress';
 import { movedTarget } from './moved.mjs';
 import Layout from './Layout.vue';
 import './custom.css';
+// The hero terminal's font, served with the site (no font CDN); regular and bold, as the recording uses both.
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/700.css';
 
 export default {
   extends: DefaultTheme,
