@@ -203,24 +203,27 @@ done
 # A values file (HELM_EXTRA_VALUES) may switch on gateway.tls. Read what the
 # chart rendered rather than the values: with --tls-cert the gateway serves
 # HTTPS, and the CLI then needs the chart CA and a client certificate. With
-# --gateway-endpoint and a gateway name (OPENSHELL_GATEWAY, no registration
-# needed) it reads them from
-# $XDG_CONFIG_HOME/openshell/gateways/<name>/mtls/{ca.crt,tls.crt,tls.key}
+# --gateway-endpoint and --gateway <name> (no registration needed) it reads them
+# from $XDG_CONFIG_HOME/openshell/gateways/<name>/mtls/{ca.crt,tls.crt,tls.key}
 # (openshell-cli main.rs resolve_gateway, tls.rs tls_dir_for_gateway), the keys
-# of the chart's client-tls Secret. A throwaway XDG_CONFIG_HOME keeps the run
-# stateless.
+# of the chart's client-tls Secret. Both go on the command line: since CLI
+# 0.1.11 an unregistered name is kept only when it comes from the same source
+# as the endpoint, so OPENSHELL_GATEWAY with --gateway-endpoint makes the CLI
+# name the gateway after the URL and look for the certificates there. A
+# throwaway XDG_CONFIG_HOME keeps the run stateless.
 GATEWAY_URL="http://127.0.0.1:8080"
+gw_name=()
 gw_args=$(kubectl -n "$NS" get "deploy/${RELEASE}-openshell-driver-kyma" \
 	-o jsonpath='{.spec.template.spec.containers[?(@.name=="gateway")].args}') \
 	|| fail "could not read the gateway's args"
 if grep -qF -- '--tls-cert' <<<"$gw_args"; then
 	GATEWAY_URL="https://127.0.0.1:8080"
 	XDG_CONFIG_HOME="$(mktemp -d)"
-	OPENSHELL_GATEWAY=interop-smoke
-	export XDG_CONFIG_HOME OPENSHELL_GATEWAY
+	export XDG_CONFIG_HOME
+	gw_name=(--gateway interop-smoke)
 	# It will hold the client key: remove it on exit with the port-forward.
 	trap 'kill "$PF_PID" 2>/dev/null || true; rm -rf "$XDG_CONFIG_HOME"' EXIT
-	mtls_dir="${XDG_CONFIG_HOME}/openshell/gateways/${OPENSHELL_GATEWAY}/mtls"
+	mtls_dir="${XDG_CONFIG_HOME}/openshell/gateways/${gw_name[1]}/mtls"
 	mkdir -p "$mtls_dir"
 	for key in ca.crt tls.crt tls.key; do
 		kubectl -n "$NS" get secret "${RELEASE}-openshell-driver-kyma-client-tls" \
@@ -230,9 +233,9 @@ if grep -qF -- '--tls-cert' <<<"$gw_args"; then
 	done
 	log "the gateway serves TLS: the CLI uses ${GATEWAY_URL} with the chart's client certificate"
 fi
-osh() { openshell --gateway-endpoint "$GATEWAY_URL" "$@"; }
+osh() { openshell --gateway-endpoint "$GATEWAY_URL" ${gw_name[@]+"${gw_name[@]}"} "$@"; }
 # The same, bounded: `timeout` cannot run a shell function.
-osh_within() { local secs=$1; shift; timeout "$secs" openshell --gateway-endpoint "$GATEWAY_URL" "$@"; }
+osh_within() { local secs=$1; shift; timeout "$secs" openshell --gateway-endpoint "$GATEWAY_URL" ${gw_name[@]+"${gw_name[@]}"} "$@"; }
 
 # --- Assertion 1: the gateway is up and serving --------------------------
 #

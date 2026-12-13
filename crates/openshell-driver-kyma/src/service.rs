@@ -620,6 +620,7 @@ mod tests {
         let auth = driver
             .authenticate_sandbox(Request::new(AuthenticateSandboxRequest {
                 credential: "sb-auth".to_string(),
+                supervisor_registration: false,
             }))
             .await
             .unwrap()

@@ -502,7 +502,13 @@ try bad-s1-nat64-string 'driver.nat64Prefixes must be a list of IPv6 CIDRs' t \
 	--set driver.nat64Prefixes=64:ff9b:1::/96
 try bad-s1-spiffe-broker 'gatewayConfig must not set openshell.gateway.spiffe_broker' t \
 	--set-json 'gatewayConfig={"openshell.gateway.spiffe_broker":{"endpoint":"https://spire.example"}}'
-
+# 23. Upstream v0.1.11: storageClass.preflight (off by default): on a fresh install, the PVC that
+# relies on the cluster's default StorageClass (here the gateway's SQLite PVC with no
+# storageClassName) fails the install when the cluster has none. Its lookup returns nothing in an
+# offline render, so these renders only show it stays quiet there; the live check is the install.
+try good-s2-preflight-offline '' t --set storageClass.preflight.enabled=true --set gateway.dbPersistence.enabled=true
+try good-s2-preflight-class '' t --set storageClass.preflight.enabled=true --set gateway.dbPersistence.enabled=true \
+	--set gateway.dbPersistence.storageClassName=standard
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
 import yaml
@@ -1421,6 +1427,12 @@ if (env.get("OPENSHELL_POLICY_DNS_IPV6_EGRESS", {}).get("value"),
 env = env_of(driver_container("good-p1-defaults"))
 if "OPENSHELL_POLICY_DNS_IPV6_EGRESS" in env or "OPENSHELL_NAT64_PREFIXES" in env:
     failures.append("good-p1-defaults: IPv6 egress options rendered by default")
+
+# Upstream v0.1.11's storageClass.preflight is off unless set, as there.
+values = yaml.safe_load((chart / "values.yaml").read_text())
+if (values.get("storageClass") or {}).get("preflight") != {"enabled": False}:
+    failures.append(f"values.yaml: storageClass.preflight is {(values.get('storageClass') or {}).get('preflight')!r}, "
+                    "want {'enabled': False} (upstream v0.1.11's default)")
 
 if failures:
     print("CHART_PARITY_FAIL:")

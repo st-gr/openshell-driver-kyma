@@ -11,6 +11,12 @@
 {{- include "openshell-driver-kyma.sandboxEnvGuards" . -}}
 {{- include "openshell-driver-kyma.driverValueGuards" . -}}
 {{- $dbMode := "" -}}
+{{- /* A /tmp the user mounts through gateway.extraVolumeMounts replaces the chart's gateway-tmp
+     (upstream v0.1.11 _gateway-workload.tpl:22-25), instead of a second mount at that path. */ -}}
+{{- $gwHasTmpMount := false -}}
+{{- range .Values.gateway.extraVolumeMounts -}}
+{{- if eq .mountPath "/tmp" -}}{{- $gwHasTmpMount = true -}}{{- end -}}
+{{- end -}}
 {{- if .Values.gateway.enabled -}}
 {{- $dbMode = include "openshell-driver-kyma.gatewayDbMode" . -}}
 {{- end -}}
@@ -294,8 +300,10 @@ spec:
             # other transient writes the gateway might do).
             - name: gateway-state
               mountPath: /home/nonroot/.local/state
+            {{- if not $gwHasTmpMount }}
             - name: gateway-tmp
               mountPath: /tmp
+            {{- end }}
             {{- if eq $dbMode "sqlite" }}
             - name: gateway-db
               mountPath: /var/lib/openshell
@@ -382,8 +390,10 @@ spec:
         {{- if .Values.gateway.enabled }}
         - name: gateway-state
           emptyDir: {}
+        {{- if not $gwHasTmpMount }}
         - name: gateway-tmp
           emptyDir: {}
+        {{- end }}
         {{- if eq $dbMode "sqlite" }}
         - name: gateway-db
           persistentVolumeClaim:
