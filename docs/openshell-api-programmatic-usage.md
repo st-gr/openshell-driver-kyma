@@ -1,6 +1,6 @@
 # Programmatic OpenShell API usage
 
-> **Written for upstream OpenShell v0.1.10 / chart 0.16.0.** The Python sample
+> **Written for upstream OpenShell v0.1.10 / chart 0.16.1.** The Python sample
 > below is verified: its requests are built from stubs generated from the
 > v0.1.8 protos (every message it uses is unchanged in v0.1.9 and v0.1.10, which
 > only added fields and RPCs), and it ran live on

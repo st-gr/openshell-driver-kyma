@@ -26,7 +26,7 @@ openshell-gateway ── Unix domain socket ── openshell-driver-kyma (Rust, 
                                                          namespace PSA labels, /healthz /readyz)
 ```
 
-**Version 0.16.0** (upstream OpenShell v0.1.10). Upgrade notes for every
+**Version 0.16.1** (upstream OpenShell v0.1.10). Upgrade notes for every
 release are in the [CHANGELOG](CHANGELOG.md).
 
 The chart also provides: in-place sandbox configuration updates (the driver
