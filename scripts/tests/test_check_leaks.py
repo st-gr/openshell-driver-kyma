@@ -164,10 +164,11 @@ class RuleTests(unittest.TestCase):
 
     def test_client_secret_yaml_and_env_forms(self):
         for text in (
-            "clientsecret: abcdefgh12345678xyz",
-            'clientSecret: "abcdefgh12345678"',
-            '"client_secret": "abcdefgh12345678"',
-            "CLIENT_SECRET=abcdefgh12345678",
+            # EXAMPLE values: a gitleaks stopword (.gitleaks.toml), which this rule still flags.
+            "clientsecret: EXAMPLEabcdefgh1234xyz",
+            'clientSecret: "EXAMPLEabcdefgh1234"',
+            '"client_secret": "EXAMPLEabcdefgh1234"',
+            "CLIENT_SECRET=EXAMPLEabcdefgh1234",
         ):
             self.assertEqual(rules(scan_text("v.yaml", text, {})), ["client-secret"], text[:14])
         for text in ('clientSecret: "${CLIENT_SECRET}"', "clientSecretRef: my-secret", "clientSecret: false"):
