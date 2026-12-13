@@ -6,31 +6,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
-
-- **Leak gate.** `scripts/check-leaks.py` fails when a cluster id or host, an
-  SAP tenant, auth or AI Core host, an SAP AI Core deployment id, a foreign email
-  address, a key, a client secret or a public IP address reaches the published
-  paths (`docs/`, `screencast/`, `setup/`, `deploy/helm/`, `README.md`,
-  `CHANGELOG.md`). It prints `path:line: rule`, never the value. CI runs it, with
-  its tests on the runner's Python and on Python 3.9, as the `leak gate` job next to
-  gitleaks. See CONTRIBUTING.md.
-- **Setup script.** `openshell-kyma-setup.pyz`, a release asset with its
-  `.sha256`, installs OpenShell on SAP BTP, Kyma runtime in two stages: `try`
-  (port-forward, no login; SAP AI Core through the bridge or an Anthropic API
-  key) and `team` (IAS login, TLS and a public ingress on the same release).
-  It asks with defaults, shows every answer for review, prints each `kubectl`
-  and `helm` call before running it, never prints a secret, and can render the
-  chart into a folder for review instead (`--render DIR`). `--answers FILE`
-  runs it without questions. Python 3.9 or newer, standard library only;
-  source in `setup/`, tested in CI on Python 3.9.
-
-### Removed
-
-- The internal working documents (upstream PR drafts, maintainer runbooks, design
-  specs and plans) are no longer in the repository; references to them are
-  reworded.
-
 ## [0.17.0] — 2026-12-13
 
 ### Changed
@@ -53,6 +28,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Leak gate.** `scripts/check-leaks.py` fails when a cluster id or host, an
+  SAP tenant, auth or AI Core host, an SAP AI Core deployment id, a foreign email
+  address, a key, a client secret or a public IP address reaches the published
+  paths (`docs/`, `screencast/`, `setup/`, `deploy/helm/`, `README.md`,
+  `CHANGELOG.md`). It prints `path:line: rule`, never the value. CI runs it, with
+  its tests on the runner's Python and on Python 3.9, as the `leak gate` job next to
+  gitleaks. See CONTRIBUTING.md.
+- **Setup script.** `openshell-kyma-setup.pyz`, a release asset with its
+  `.sha256`, installs OpenShell on SAP BTP, Kyma runtime in two stages: `try`
+  (port-forward, no login; SAP AI Core through the bridge or an Anthropic API
+  key) and `team` (IAS login, TLS and a public ingress on the same release).
+  It asks with defaults, shows every answer for review, prints each `kubectl`
+  and `helm` call before running it, never prints a secret, and can render the
+  chart into a folder for review instead (`--render DIR`). `--answers FILE`
+  runs it without questions. Python 3.9 or newer, standard library only;
+  source in `setup/`, tested in CI on Python 3.9.
 - **`storageClass.preflight.enabled`** (upstream v0.1.11, off by default). On a fresh
   install whose gateway SQLite PVC names no `gateway.dbPersistence.storageClassName`,
   the install fails when the cluster has no default StorageClass, instead of leaving
@@ -67,6 +58,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `--gateway-endpoint`. With the name in `OPENSHELL_GATEWAY`, CLI 0.1.11 named the
   gateway after its URL and looked for the client certificate there, so every smoke
   against the TLS gateway failed with "failed to read TLS CA".
+
+### Removed
+
+- The internal working documents (upstream PR drafts, maintainer runbooks, design
+  specs and plans) are no longer in the repository; references to them are
+  reworded.
 
 ## [0.16.1] — 2026-12-13
 
