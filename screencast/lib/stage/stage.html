@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- The 1920x1080 stage every picture of a video is drawn on (lib/render.mjs): cards, slides and the terminal, in the
+     colours and font of the documentation site. Nothing moves on its own: the renderer sets each state. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>stage</title>
+<link rel="stylesheet" href="/player/asciinema-player.css">
+<style>
+  @font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body { color: #E5E7EB; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: radial-gradient(110% 120% at 0% 0%, #134E4A 0%, #0F1720 50%, #0B1118 100%); }
+  .scene { position: absolute; inset: 0; display: none; }
+  .scene.on { display: block; }
+  .kick, .num, .foot, .ln b { font-family: 'JetBrains Mono', monospace; color: #2DD4BF; }
+  h1 { font-weight: 700; letter-spacing: -.02em; color: #FFFFFF; }
+
+  #card { padding: 0 150px; }
+  #card .col { position: absolute; left: 150px; right: 520px; top: 50%; transform: translateY(-50%); }
+  #card .kick { font-size: 28px; margin-bottom: 26px; }
+  #card h1 { font-size: 96px; line-height: 1.06; }
+  #card .sub { font-size: 38px; line-height: 1.4; color: #9CA3AF; margin-top: 30px; }
+  #card .logo { position: absolute; right: 150px; top: 50%; width: 280px; transform: translateY(-50%); }
+  #card .foot { position: absolute; left: 150px; right: 150px; bottom: 80px; display: flex; justify-content: space-between; font-size: 26px; }
+  #card .num { font-size: 190px; font-weight: 700; line-height: 1; margin-bottom: 24px; }
+  #card .dots { position: absolute; left: 150px; bottom: 90px; display: flex; gap: 12px; }
+  #card .dots i { width: 54px; height: 6px; border-radius: 3px; background: #1F2937; }
+  #card .dots i.on { background: #2DD4BF; }
+  #card .ln { font-size: 36px; margin-top: 26px; }
+  #card .ln b { display: inline-block; width: 130px; }
+  #card .fine { font-size: 22px; line-height: 1.5; color: #9CA3AF; margin-top: 60px; }
+
+  #slide { padding: 130px 150px; }
+  #slide h1 { font-size: 66px; margin-bottom: 64px; }
+  #slide li { list-style: none; font-size: 42px; line-height: 1.35; padding: 0 0 38px 62px; position: relative; visibility: hidden; }
+  #slide li.on { visibility: visible; }
+  #slide li::before { content: '❯'; position: absolute; left: 0; color: #2DD4BF; font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+
+  #terminal .window { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 14px; overflow: hidden;
+    background: #0F1720; border: 1px solid #1F2937; box-shadow: 0 24px 64px rgba(0, 0, 0, .55); }
+  #terminal .bar { height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: #16212C; font: 400 20px 'JetBrains Mono', monospace; color: #9CA3AF; }
+  #terminal .bar b { color: #2DD4BF; font-weight: 700; }
+  #term { width: 1660px; height: 930px; }
+  .ap-player { border-radius: 0 !important; }
+  .ap-overlay { display: none !important; } /* the start button of a paused player */
+  .asciinema-player-theme-openshell { --term-color-foreground: #E5E7EB; --term-color-background: #0F1720;
+    --term-color-0: #1F2937; --term-color-1: #F87171; --term-color-2: #34D399; --term-color-3: #FBBF24; --term-color-4: #60A5FA; --term-color-5: #C084FC; --term-color-6: #2DD4BF; --term-color-7: #D1D5DB;
+    --term-color-8: #6B7280; --term-color-9: #FCA5A5; --term-color-10: #6EE7B7; --term-color-11: #FDE68A; --term-color-12: #93C5FD; --term-color-13: #D8B4FE; --term-color-14: #5EEAD4; --term-color-15: #FFFFFF; }
+</style>
+</head>
+<body>
+<div class="scene" id="card"></div>
+<div class="scene" id="slide"><h1></h1><ul></ul></div>
+<div class="scene" id="terminal"><div class="window"><div class="bar"><span id="bar-title"></span><b id="bar-step"></b></div><div id="term"></div></div></div>
+<script src="/player/asciinema-player.min.js"></script>
+<script>
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => { for (const s of document.querySelectorAll('.scene')) s.classList.toggle('on', s.id === id); };
+  const logo = () => { const i = el('img', 'logo'); i.src = '/logo.svg'; return i; };
+  // Two frames: the first may still hold the picture before the change.
+  const painted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  let player = null;
+
+  window.stage = {
+    async ready() { await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 1em 'JetBrains Mono'`))); },
+    async card(m) {
+      const c = $('card'); c.textContent = ''; const col = el('div', 'col');
+      if (m.kind === 'intro') {
+        col.append(el('div', 'kick', m.kicker), el('h1', '', m.title), el('p', 'sub', m.subtitle));
+        const foot = el('div', 'foot'); foot.append(el('span', '', m.site), el('span', '', m.version)); c.append(col, logo(), foot);
+      } else if (m.kind === 'card') {
+        col.append(el('div', 'num', String(m.n)), el('h1', '', m.title), el('p', 'sub', m.subtitle));
+        const dots = el('div', 'dots'); for (let i = 1; i <= m.total; i++) dots.append(el('i', i <= m.n ? 'on' : '')); c.append(col, dots);
+      } else {
+        col.append(el('h1', '', 'Learn more'));
+        for (const [k, v] of m.lines) { const ln = el('div', 'ln'); ln.append(el('b', '', k), v); col.append(ln); }
+        col.append(el('p', 'fine', m.fine)); c.append(col, logo());
+      }
+      show('card'); await Promise.all([...c.querySelectorAll('img')].map((i) => i.decode())); await painted();
+    },
+    async slide(title, lines) {
+      $('slide').querySelector('h1').textContent = title;
+      $('slide').querySelector('ul').replaceChildren(...lines.map((l) => el('li', '', l))); show('slide'); await painted();
+    },
+    async slideStep(i) { $('slide').querySelectorAll('li').forEach((li, k) => li.classList.toggle('on', k <= i)); await painted(); },
+    // Event k of the recording plays at second k, so seeking to k + 0.5 shows exactly the screen that event leaves.
+    async terminal({ title, step, cols, rows, outputs }) {
+      $('bar-title').textContent = title; $('bar-step').textContent = step; show('terminal');
+      player?.dispose(); $('term').textContent = '';
+      const data = [JSON.stringify({ version: 2, width: cols, height: rows }), ...outputs.map((o, k) => JSON.stringify([k, 'o', o])), JSON.stringify([outputs.length, 'o', ''])].join('\n');
+      player = AsciinemaPlayer.create({ data }, $('term'), { cols, rows, autoPlay: false, preload: true, controls: false, fit: 'both', theme: 'openshell', terminalFontFamily: "'JetBrains Mono'", terminalLineHeight: 1.2 });
+      await player.seek(0.5); await painted();
+    },
+    async terminalStep(k) { await player.seek(k + 0.5); await painted(); }
+  };
+</script>
+</body>
+</html>
