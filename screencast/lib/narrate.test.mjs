@@ -27,6 +27,7 @@ test('spokenWrong finds a missing word, an added opening and a swallowed first w
   assert.match(spokenWrong('Now connect.', { transcript: 'Now.', heard: 'Now' }), /connect/);
   assert.match(spokenWrong('Now connect.', { transcript: 'Okay, now connect.', heard: 'Now connect' }), /opens with "okay"/);
   assert.match(spokenWrong('The cockpit is at', { transcript: 'The cockpit is at', heard: 'Cockpit is at' }), /heard/);
+  assert.match(spokenWrong('It takes a minute. The video skips most.', { transcript: 'It takes a minute. The video skips most.', heard: 'It takes a minute.' }), /ends with "minute"/);
 });
 
 test('narrate speaks each text once, stores it under its content and reuses it on the next run', async () => {
@@ -45,8 +46,8 @@ test('narrate speaks each text once, stores it under its content and reuses it o
 
 test('a sentence spoken wrong is spoken again at most twice, then the run fails naming it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'narrate-')); let n = 0;
-  const voice = (good) => ({ say: async (text) => { n++; return { pcm: tone(1), transcript: n >= good ? text : 'Something else', usage: { textIn: 0, audioOut: 0 } }; }, hear: async () => 'Keema is', close() {} });
-  const one = { ...script, cues: [script.cues[0]], recap: 'Keema is fine.' };
+  const voice = (good) => ({ say: async (text) => { n++; return { pcm: tone(1), transcript: n >= good ? text : 'Something else', usage: { textIn: 0, audioOut: 0 } }; }, hear: async () => 'Keema is ready', close() {} });
+  const one = { ...script, cues: [script.cues[0]], recap: 'Keema is now ready.' };
   await narrate({ script: one, dir, voice: 'a', open: async () => voice(3) });
   assert.equal(n, 4);
   n = 0;

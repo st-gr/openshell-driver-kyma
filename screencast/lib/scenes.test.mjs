@@ -5,10 +5,10 @@ import { castSteps, slideSteps, findMarker, sectionPicture, cueSteps } from './s
 
 const cast = (...events) => [{ version: 2, width: 80, height: 24 }, ...events.map(([t, s]) => [t, 'o', s])].map((l) => JSON.stringify(l)).join('\n') + '\n';
 
-test('castSteps caps idle gaps and joins output closer than a video frame', () => {
+test('castSteps caps idle gaps, marks the step after one, and joins output closer than a video frame', () => {
   const { steps, cols, rows } = castSteps(cast([0, '$ '], [1, 'l'], [1.01, 's'], [9, 'out'], [9.5, '$ ']), { idle: 1.5 });
   assert.deepEqual([cols, rows], [80, 24]);
-  assert.deepEqual(steps, [{ t: 0, out: '$ ' }, { t: 1, out: 'ls' }, { t: 2.51, out: 'out' }, { t: 3.01, out: '$ ' }]);
+  assert.deepEqual(steps, [{ t: 0, out: '$ ' }, { t: 1, out: 'ls' }, { t: 2.51, out: 'out', pause: true }, { t: 3.01, out: '$ ' }]);
 });
 
 test('slideSteps shows one more line per step', () => {
@@ -31,6 +31,7 @@ test('findMarker starts looking after a given step, so a repeated text can be cu
 
 test('sectionPicture joins a section\'s recordings in order and keeps each step\'s place in its own recording', () => {
   const casts = { a: cast([0, 'one'], [1, 'two']), b: cast([0, 'three']) };
+  assert.equal(sectionPicture({ n: 2, slide: null, casts: ['p'] }, () => cast([0, 'a'], [9, 'b'])).steps[1].pause, true, 'a long pause stays marked');
   const p = sectionPicture({ n: 2, slide: null, casts: ['a', 'b'] }, (name) => casts[name]);
   assert.deepEqual(p.steps.map((s) => [s.cast, s.k, s.out]), [['a', 0, 'one'], ['a', 1, 'two'], ['b', 0, 'three']]);
   assert.ok(p.steps[2].t > p.steps[1].t);

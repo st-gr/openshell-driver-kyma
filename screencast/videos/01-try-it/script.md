@@ -103,4 +103,6 @@ That is the whole path: one script, a few answers, and Claude Code at work in a 
 
 ## Pronunciation
 Kyma = Keema
+Claude = Clawd
+OpenShell = Open Shell
 kubectl = kube control

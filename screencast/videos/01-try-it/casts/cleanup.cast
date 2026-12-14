@@ -1,6 +1,6 @@
 {"version":2,"width":110,"height":30,"timestamp":1797235706,"idle_time_limit":2,"title":"01-try-it/cleanup","env":{"SHELL":"/bin/bash","TERM":"xterm-256color"}}
 [0,"o","\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ helm -n openshell-demo uninstall demo\r\n"]
-[5.136,"o","These resources were kept due to the resource policy:\r\n[Secret] <redacted>\r\n\r\nrelease \"demo\" uninstalled\r\n\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]
+[5.136,"o","These resources were kept due to the resource policy:\r\n[Secret] demo-openshell-driver-kyma-credential-storage-key-encryption-ke\r\n\r\nrelease \"demo\" uninstalled\r\n\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]
 [6.667,"o","kubectl delete namespace openshell-demo\r\n"]
 [7.117,"o","namespace \"openshell-demo\" deleted\r\n"]
 [58.394,"o","\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]

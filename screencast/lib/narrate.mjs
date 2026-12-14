@@ -44,7 +44,8 @@ export const costOf = ({ textIn, audioOut }) => (textIn * PRICE.textIn + audioOu
 const words = (t) => t.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
 
 // Why a take cannot be used, or null. The model's own transcript must hold every word and start with the first one;
-// the ear (a transcription of the audio) must hear that first word too, since the model sometimes swallows it.
+// the ear (a transcription of the audio) must hear the first and the last word too, since the model sometimes
+// swallows either while its own transcript has them.
 export function spokenWrong(text, { transcript, heard }) {
   const want = words(text); const left = new Map();
   for (const w of words(transcript)) left.set(w, (left.get(w) ?? 0) + 1);
@@ -52,6 +53,7 @@ export function spokenWrong(text, { transcript, heard }) {
   if (missing.length) return `misses "${missing.join(' ')}"`;
   if (words(transcript)[0] !== want[0]) return `opens with "${words(transcript)[0]}"`;
   if (words(heard)[0] !== want[0]) return `is heard as "${heard.slice(0, 40)}"`;
+  if (words(heard).at(-1) !== want.at(-1)) return `is heard up to a sentence that ends with "${words(heard).at(-1)}"`;
   return null;
 }
 

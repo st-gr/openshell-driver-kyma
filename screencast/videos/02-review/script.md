@@ -30,9 +30,7 @@ sections:
 
 [3 "ls openshell-kyma/render"] There is one file for each kind of object, numbered in the order Helm renders them.
 
-[3 "cat openshell-kyma/render/README.txt"] The read me names the chart, the values file, and the secrets that must exist first.
-
-[3 "Do not"] It also warns you not to apply this folder directly. Helm has to run some steps in order, and it keeps generated keys between upgrades.
+[3 "Rendered for review"] The read me names the chart, the values file, and the secrets that must exist first. It also warns you not to apply this folder directly. Helm has to run some steps in order, and it keeps generated keys between upgrades.
 
 [3 "key-encryption-key: REDACTED"] Every secret value is replaced, so you can share the folder with a reviewer.
 
@@ -56,4 +54,6 @@ Render first, read the files, then install the same answers. That works for this
 
 ## Pronunciation
 Kyma = Keema
+Claude = Clawd
+OpenShell = Open Shell
 kubectl = kube control

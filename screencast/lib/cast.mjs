@@ -25,10 +25,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // credentials in it; a query or fragment ends the exemption, so a value in it stays masked) or the name of one of the
 // demo release's Secrets (demo- and words, no digits).
 export const MASK = '••••••••';
+// The full name of one of the demo release's objects: Kubernetes' own parts are short, so a long token in one is none.
+const DEMO_NAME = /^demo-openshell-driver-kyma(?:-[a-z0-9]{1,10})*$/;
 export const SCRUB = [
   [/((?:secret|password|passwd|token|cookie|api[_ -]?key)[a-z0-9_ -]*(?:\x1b\[[0-9;]*m)*[ \t]*[:=](?:[ \t]|\x1b\[[0-9;]*[mCG])*["']?)((?!=+(?![^\s"',;\x1b]))(?!demo(?:-[a-z]+)+(?=[\s,]|$))(?!\[[^\]\r\n]* [^\]\r\n]*\])(?!https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^\s\"'@?#]*)?(?=[\s\"',;\x1b]|$))[^\s"',;\x1b][^\s"',;\x1b]{7,})/gi, `$1${MASK}`],
   // A long token in one base64 alphabet, standard (+ /) or URL-safe (- _): a URL path mixes both and stays.
-  [/\b(?:[A-Za-z0-9+/]{40,}={0,2}|[A-Za-z0-9_-]{40,}={0,2})/g, '<redacted>']
+  [/\b(?:[A-Za-z0-9+/]{40,}={0,2}|[A-Za-z0-9_-]{40,}={0,2})/g, (token) => (DEMO_NAME.test(token) ? token : '<redacted>')]
 ];
 export function scrub(text, map) {
   return SCRUB.reduce((t, [re, rep]) => t.replace(re, rep), applyMap(text, map));

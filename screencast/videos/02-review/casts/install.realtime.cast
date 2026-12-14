@@ -127,4 +127,4 @@
 [84.119,"o","d"]
 [84.204,"o","s"]
 [84.29,"o","\r\n"]
-[84.863,"o","NAME                                                        READY   STATUS    RESTARTS   AGE\r\n<redacted>                 2/2     Running   0          33s\r\n<redacted>   1/1     Running   0          33s\r\n\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]
+[84.863,"o","NAME                                                        READY   STATUS    RESTARTS   AGE\r\ndemo-openshell-driver-kyma-555c984d89-7s5gz                 2/2     Running   0          33s\r\ndemo-openshell-driver-kyma-bedrock-bridge-54bb466ff-l4ff7   1/1     Running   0          33s\r\n\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]

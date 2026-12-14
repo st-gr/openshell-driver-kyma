@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layout, TIMES, stamp, vtt, chaptersText, ffmetadata } from './layout.mjs';
+import { layout, TIMES, stamp, captions, vtt, chaptersText, ffmetadata } from './layout.mjs';
 
 const section = (n, times, cues) => ({ n, times, cues });
 const speechOf = (l) => l.cues.map((c) => [c.start, c.end]);
@@ -28,6 +28,15 @@ test('the picture waits for the narrator: a step with a cue does not show before
   assert.ok(Math.abs(s2.start - s1.start - 0.5) < 1e-6, 'the steps after it keep their distance');
 });
 
+test('a screen the recording paused on stays until its sentence has ended', () => {
+  const cues = [{ step: 0, seconds: 10 }];
+  const shows = (pauses) => layout({ sections: [{ ...section(1, [0, 0.5, 2], cues), pauses }], recapSeconds: 5 }).pieces.filter((p) => p.scene === 'step').map((p) => p.start);
+  const [a, b, c] = shows([2]); const said = layout({ sections: [section(1, [0], cues)], recapSeconds: 5 }).cues[0].end;
+  assert.ok(Math.abs(b - a - 0.5) < 1e-6, 'other steps keep their pace');
+  assert.ok(Math.abs(c - said - TIMES.gap) < 1e-6);
+  assert.ok(shows([])[2] < said, 'without the pause it moves on');
+});
+
 test('a section never ends before its last sentence, so nothing is cut off', () => {
   const l = layout({ sections: [section(1, [0], [{ step: 0, seconds: 30 }]), section(2, [0], [{ step: null, seconds: 1 }])], recapSeconds: 5 });
   const card2 = l.pieces.filter((p) => p.scene === 'card')[1];
@@ -51,4 +60,10 @@ test('subtitles, chapters and chapter metadata', () => {
   const meta = ffmetadata([{ t: 0, title: 'A = b; #1' }, { t: 2, title: 'C' }], 5);
   assert.ok(meta.includes('START=0\nEND=2000\ntitle=A \\= b\\; \\#1\n'), meta);
   assert.ok(meta.includes('START=2000\nEND=5000\ntitle=C\n'), meta);
+});
+
+test('a paragraph becomes one caption per sentence, each as long as its share of the text, without a gap', () => {
+  assert.deepEqual(captions({ start: 10, end: 20, text: 'One two. Version 0.17.0 is here now!' }),
+    [{ start: 10, end: 12.286, text: 'One two.' }, { start: 12.286, end: 20, text: 'Version 0.17.0 is here now!' }]);
+  assert.deepEqual(captions({ start: 1, end: 2, text: 'Only one' }), [{ start: 1, end: 2, text: 'Only one' }]);
 });

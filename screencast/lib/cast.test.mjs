@@ -403,3 +403,11 @@ test('the name of a demo Secret after the word Secrets is no value and stays rea
   assert.equal(scrub('Secrets: demo-sap-aicore-key, demo-anthropic-placeholder', {}), 'Secrets: demo-sap-aicore-key, demo-anthropic-placeholder');
   assert.ok(!scrub('Secret: demo-9f8a7b6c5d4e', {}).includes('9f8a7b6c'), 'a value that only starts with demo- is still masked');
 });
+
+test('the names of the demo release\'s pods and Secrets stay readable however long; a token that starts like one does not', () => {
+  const pod = 'demo-openshell-driver-kyma-bedrock-bridge-54bb466ff-fslwr';
+  assert.equal(scrub(`${pod}   1/1`, {}), `${pod}   1/1`);
+  const token = 'aB3dE5fG7h'.repeat(5);
+  for (const t of [`demo-openshell-driver-kyma-${token}`, `demo-openshell-driver-kyma-x ${token}`, `x-${pod}`]) assert.match(scrub(t, {}), /<redacted>/, t);
+  assert.ok(!scrub(`demo-openshell-driver-kyma-${token}`, {}).includes(token));
+});

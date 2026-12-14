@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { join } from 'node:path';
 import { cardModel } from './lib/cards.mjs';
 import { encode, soundTrack } from './lib/encode.mjs';
-import { chaptersText, layout, stamp, vtt } from './lib/layout.mjs';
+import { captions, chaptersText, layout, stamp, vtt } from './lib/layout.mjs';
 import { narrate, pcmOf, wav } from './lib/narrate.mjs';
 import { ROOT, withStage } from './lib/render.mjs';
 import { cueSteps, sectionPicture } from './lib/scenes.mjs';
@@ -30,7 +30,8 @@ function timeAxis({ script, pictures }, speech) {
   const said = script.cues.map((c, i) => ({ ...c, seconds: speech.cues[i].seconds }));
   return layout({ recapSeconds: speech.recap.seconds, sections: script.sections.map((s, i) => {
     const cues = said.filter((c) => c.section === s.n); const steps = cueSteps(s.n, cues, pictures[i].steps);
-    return { n: s.n, times: pictures[i].steps.map((x) => x.t), cues: cues.map((c, k) => ({ step: steps[k], seconds: c.seconds })) };
+    return { n: s.n, times: pictures[i].steps.map((x) => x.t), pauses: pictures[i].steps.flatMap((x, k) => (x.pause ? [k] : [])),
+      cues: cues.map((c, k) => ({ step: steps[k], seconds: c.seconds })) };
   }) });
 }
 
@@ -74,7 +75,7 @@ async function main(video, outline) {
   writeFileSync(join(out, 'track.wav'), wav(soundTrack(sentences, axis.total)));
   const chapters = [{ t: 0, title: 'Introduction' }, ...axis.sections.map((s) => ({ t: s.start, title: script.sections[s.n - 1].title }))];
   await encode({ pieces: axis.pieces, track: join(out, 'track.wav'), chapters, total: axis.total, out: join(out, video) });
-  writeFileSync(join(out, `${video}.vtt`), vtt([...script.cues.map((c, i) => ({ ...axis.cues[i], text: c.text })), { ...axis.recap, text: script.recap }]));
+  writeFileSync(join(out, `${video}.vtt`), vtt([...script.cues.map((c, i) => ({ ...axis.cues[i], text: c.text })), { ...axis.recap, text: script.recap }].flatMap(captions)));
   writeFileSync(join(out, 'chapters.txt'), chaptersText(chapters));
   copyFileSync(axis.pieces[0].file, join(out, 'poster.png'));
   writeFileSync(join(out, 'build.json'), JSON.stringify({ duration: Math.round(axis.total), chapters }, null, 2) + '\n');

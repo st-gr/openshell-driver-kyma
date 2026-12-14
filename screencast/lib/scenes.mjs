@@ -5,7 +5,7 @@ const FRAME = 1 / 30;
 const SLIDE_PACE = 0.6;
 const round = (n) => Math.round(n * 1000) / 1000;
 
-// Gaps longer than `idle` seconds are shortened to it; output closer than one video frame to the step before joins it.
+// Gaps longer than `idle` seconds are shortened to it, and the step after one is marked `pause`; output closer than one video frame to the step before joins it.
 export function castSteps(text, { idle = 1.5 } = {}) {
   const [header, ...events] = text.trim().split('\n').map((l) => JSON.parse(l));
   const steps = []; let t = 0; let prev = null;
@@ -14,7 +14,7 @@ export function castSteps(text, { idle = 1.5 } = {}) {
     const gap = prev === null ? 0 : at - prev; prev = at;
     t += Math.min(gap, idle);
     const last = steps[steps.length - 1];
-    if (last && t - last.t < FRAME) last.out += out; else steps.push({ t: round(t), out });
+    if (last && t - last.t < FRAME) last.out += out; else steps.push({ t: round(t), out, ...(gap > idle && { pause: true }) });
   }
   return { cols: header.width, rows: header.height, steps };
 }
@@ -38,7 +38,7 @@ export function sectionPicture({ slide, casts }, readCast) {
   const steps = []; const sizes = {}; let from = 0;
   for (const cast of casts) {
     const c = castSteps(readCast(cast)); sizes[cast] = { cols: c.cols, rows: c.rows, outputs: c.steps.map((s) => s.out) };
-    c.steps.forEach((s, k) => steps.push({ t: round(from + s.t), out: s.out, cast, k }));
+    c.steps.forEach((s, k) => steps.push({ t: round(from + s.t), out: s.out, cast, k, ...(s.pause && { pause: true }) }));
     from = steps[steps.length - 1].t + 1;
   }
   return { steps, sizes };
