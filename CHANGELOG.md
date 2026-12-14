@@ -26,6 +26,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Videos on the docs site**: the Videos page shows each video with its chapters once it is
+  on YouTube, and loads nothing from YouTube before the visitor presses play. The scripts,
+  recordings and the toolkit that builds the videos are in `screencast/`.
 - **`emptyDir` workspaces** (upstream v0.1.13): `driver.sandboxStorageVolume: empty_dir`
   backs `/sandbox` with an emptyDir capped at `driver.sandboxStorageSize`, for clusters
   without dynamic provisioning. It is reset whenever the sandbox's pod is replaced,
@@ -42,6 +45,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 - Line references into upstream's source in the chart's comments point at v0.1.13
   again; several had drifted in earlier releases.
+- "Try it in 15 minutes" says how to leave a sandbox: Ctrl-D keeps it running, `exit` ends
+  its shell for good.
+
 ## [0.17.0] — 2026-12-13
 
 ### Changed

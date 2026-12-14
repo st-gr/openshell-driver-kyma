@@ -1,0 +1,42 @@
+[
+  {
+    "id": "01-try-it",
+    "title": "Try it in 15 minutes",
+    "subtitle": "OpenShell on your Kyma cluster, with Claude Code in a sandbox",
+    "youtubeId": null,
+    "duration": 246,
+    "chapters": [
+      { "t": 0, "title": "Introduction" },
+      { "t": 5, "title": "What you get" },
+      { "t": 33.995, "title": "What you need" },
+      { "t": 56.018, "title": "Get the script" },
+      { "t": 66.315, "title": "Answer the questions" },
+      { "t": 127.031, "title": "Create a sandbox" },
+      { "t": 154.079, "title": "Ask Claude Code" },
+      { "t": 185.137, "title": "What gets refused" },
+      { "t": 215.457, "title": "Clean up" }
+    ]
+  },
+  {
+    "id": "02-review",
+    "title": "Review before you deploy",
+    "subtitle": "Read every file first, then install exactly that",
+    "youtubeId": null,
+    "duration": 141,
+    "chapters": [
+      { "t": 0, "title": "Introduction" },
+      { "t": 5, "title": "Why review first" },
+      { "t": 21.004, "title": "Render instead of install" },
+      { "t": 48.943, "title": "Read the files" },
+      { "t": 94.009, "title": "Install what you reviewed" }
+    ]
+  },
+  {
+    "id": "teaser",
+    "title": "Teaser",
+    "subtitle": "OpenShell on Kyma in under a minute",
+    "youtubeId": null,
+    "duration": 0,
+    "chapters": []
+  }
+]
