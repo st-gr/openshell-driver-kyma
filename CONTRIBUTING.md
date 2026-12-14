@@ -39,6 +39,22 @@ make dev-shell-with-kube       # also mounts $HOME/.kube read-only
 The `target/` directory is mounted as a named Docker volume
 (`openshell-cargo-cache`) so incremental builds survive between runs.
 
+### Leak gate
+
+Before committing anything under `docs/`, `screencast/`, `setup/`,
+`deploy/helm/`, `README.md` or `CHANGELOG.md`, run:
+
+```bash
+python3 scripts/check-leaks.py
+```
+
+A finding reads `path:line: rule` (for example `docs/a.md:3: cluster-id`); the
+gate never prints the value it found. Fix it at its source, using the
+documented placeholders (`c-0000000`, `<cluster-id>`, `my-tenant`), never by
+allowlisting it. The screencast redaction maps (`redact.local.json`,
+`redact.extra.local.json`) hold real values, stay local and are gitignored.
+CI runs the same gate as the `leak gate` job.
+
 ## Branch + PR conventions
 
 - Branches: `feat/<short-name>`, `fix/<short-name>`, `chore/<short-name>`,

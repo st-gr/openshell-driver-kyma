@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render the chart and assert its parity with upstream OpenShell's Helm chart
-# (the 0.11.0 parity release; spec docs/superpowers/specs/2026-10-21-chart-parity-0110-design.md):
+# (the 0.11.0 parity release):
 #   1. the gateway TOML, rendered from one dict by the serializer ported from
 #      upstream's _toml.tpl, parses with tomllib to exactly the tables and keys the
 #      hand-written template rendered before it (golden: defaults, and every

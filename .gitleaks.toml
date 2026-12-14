@@ -51,7 +51,6 @@ description = "Allowlist for known-safe placeholder strings."
 paths = [
     '''^Cargo\.lock$''',
     '''^reference-openshift/''',
-    '''^docs/superpowers/plans/''',
 ]
 # Per-string regexes to drop (these tokens are deliberately non-credentials):
 regexes = [

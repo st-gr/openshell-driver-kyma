@@ -131,6 +131,17 @@ jobs:
             helm push "$tgz" "oci://ghcr.io/${OWNER}/charts"
           done
 
+      # The single-file setup script, versioned like the chart it installs
+      # (setup/). Users download it with its .sha256 from the release page.
+      - name: Build the setup script
+        run: |
+          UPSTREAM=$(cd setup && python3 -c 'from openshell_kyma_setup.release import release_info; print(release_info().upstream_version)')
+          python3 setup/build_pyz.py \
+            --version "${{ steps.repo.outputs.version }}" \
+            --upstream-version "$UPSTREAM" \
+            --out dist/openshell-kyma-setup.pyz
+          (cd dist && sha256sum -c openshell-kyma-setup.pyz.sha256)
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -141,3 +152,5 @@ jobs:
           generate_release_notes: true
           files: |
             dist/*.tgz
+            dist/openshell-kyma-setup.pyz
+            dist/openshell-kyma-setup.pyz.sha256

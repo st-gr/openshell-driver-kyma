@@ -620,7 +620,7 @@ jobs:
 
           **This does not prove the sandbox reaches Ready on a real Kyma
           cluster.** After merging, roll out manually — see
-          \`docs/internal/runbook-upstream-sync.md\`.
+          the maintainers' upstream-sync runbook (kept outside the repository).
           EOF
           )"
 

@@ -117,3 +117,11 @@ sensitive-PII-created-sap-cloud-connector-gitignore.png
 
 # Subagent-driven-development scratch (ledgers, briefs, review packages)
 .superpowers/
+
+# Screencast redaction maps (real values; never commit)
+redact.local.json
+redact.extra.local.json
+screencast/out/
+
+# setup script output (values hold the cluster domain)
+openshell-kyma/
