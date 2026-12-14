@@ -27,7 +27,7 @@
 # this image on its own -- the digest below has to be bumped in a commit.
 # That is the intended cost of not tracking a moving tag.
 # scripts/check-image-pins.sh reports when this digest has fallen behind.
-FROM ghcr.io/st-gr/e2e-sandbox@sha256:abbcc9a966fde6395916eaef25064c9d010a7cbdb912f7c97a04d726ca832b97
+FROM ghcr.io/st-gr/e2e-sandbox@sha256:53fa07235ffde8af60750f8b3f0ee186d2b5c0e32b935ac2b6f225eac46ac2f7
 
 USER root
 # The base image is pinned by digest and may predate the uid change there:
