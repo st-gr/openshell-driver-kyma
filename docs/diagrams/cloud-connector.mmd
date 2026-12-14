@@ -1,0 +1,18 @@
+%% Reaching the Kyma API server through SAP Cloud Connector instead of the public endpoint.
+flowchart TB
+    subgraph CORP["Corporate network"]
+        LAP["your laptop: openshell CLI"]
+        PF["kubectl port-forward, localhost:8080"]
+        KC["kubeconfig, server: SCC host:port"]
+        VPN["corporate VPN"]
+        SCC["SAP Cloud Connector<br/>in your data center"]
+    end
+    subgraph BTP["BTP subaccount: Kyma cluster"]
+        API["Kyma API server<br/>cluster-id.kyma…"]
+        GP["openshell-driver-kyma<br/>+ openshell-gateway"]
+    end
+    LAP -->|"gRPC / HTTPS"| PF
+    PF -->|"Kubernetes API request"| KC
+    KC --> VPN --> SCC
+    SCC ==>|"service channel: Kubernetes,<br/>outbound TLS tunnel"| API
+    API -->|"Kubernetes API"| GP

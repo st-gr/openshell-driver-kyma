@@ -1,3 +1,8 @@
+---
+title: Cloud Connector
+description: Route OpenShell CLI traffic to the Kyma gateway over the corporate VPN through SAP Cloud Connector.
+---
+
 # Routing OpenShell CLI traffic through SAP Cloud Connector
 
 This runbook is for an SAP Basis team configuring SAP Cloud Connector
@@ -6,26 +11,8 @@ over the corporate VPN instead of the public internet.
 
 ## Architecture
 
-```text
-Your laptop (openshell CLI)            BTP subaccount: <subaccount-name>
-   │                                     ┌──────────────────────────────────┐
-   │  gRPC / HTTPS (localhost:8080)      │                                  │
-   ▼                                     │  Kyma cluster                    │
-  kubectl port-forward                   │   ┌──────────────────────────┐   │
-   │  K8s API request                    │   │ openshell-driver-kyma    │   │
-   ▼                                     │   │  + openshell-gateway     │   │
-  kubeconfig → server: SCC-host:N        │   └──────────────────────────┘   │
-   │                                     │            ▲                     │
-   ▼                                     │            │ Kubernetes API      │
-  Corporate VPN                          │            │                     │
-   │                                     │   ┌────────┴─────────────┐       │
-   ▼                                     │   │ Kyma API server      │       │
-  SAP Cloud Connector (in Basis DC)──────┼──▶│ <cluster-id>.kyma…   │       │
-   │  Service Channel: Kubernetes        │   └──────────────────────┘       │
-   │  outbound TLS tunnel                │                                  │
-   └─────────────────────────────────────┘                                  │
-                                         └──────────────────────────────────┘
-```
+![From the laptop through kubectl port-forward, a kubeconfig pointing at the Cloud Connector, the corporate VPN and SAP Cloud Connector, whose outbound TLS tunnel reaches the Kyma API server and the gateway pod](./diagrams/cloud-connector-light.svg#gh-light-mode-only)
+![From the laptop through kubectl port-forward, a kubeconfig pointing at the Cloud Connector, the corporate VPN and SAP Cloud Connector, whose outbound TLS tunnel reaches the Kyma API server and the gateway pod](./diagrams/cloud-connector-dark.svg#gh-dark-mode-only)
 
 ## What SCC's "Service Channel for Kubernetes" actually provides
 

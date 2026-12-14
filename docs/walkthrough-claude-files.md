@@ -1,3 +1,8 @@
+---
+title: End-to-end walkthrough
+description: Create a Claude sandbox, upload a file, run inference, download the result and tear down.
+---
+
 # End-to-end walkthrough: Kyma → sandboxed Claude → upload → infer → download → teardown
 
 This is the canonical hands-on guide. It takes a clean Kyma cluster
@@ -12,29 +17,8 @@ through:
 7. Downloading the new file to your host.
 8. Tearing the sandbox + release down.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Op as Operator host
-    participant GW as gateway :8080
-    participant DRV as kyma driver
-    participant CTRL as agent-sandbox controller
-    participant SBX as sandbox pods<br/>(supervisor pod + workload pod running claude)
-    participant UP as upstream<br/>(Anthropic API or bedrock-bridge to SAP AI Core)
-
-    Note over Op,CTRL: one-time setup: controller + PSA namespace + Secret + helm install (OCI chart)
-    Op->>GW: gateway add --local (via kubectl port-forward)
-    Op->>GW: sandbox create --provider ods-anthropic
-    GW->>DRV: CreateSandbox over Unix socket
-    DRV->>CTRL: create Sandbox CR and supervisor pod
-    CTRL-->>SBX: start workload pod; supervisor bootstraps; phase Ready
-    Op->>SBX: sandbox upload draft.md (rsync over ssh)
-    Op->>SBX: sandbox exec claude -p "read draft.md, write summary.md"
-    SBX->>UP: supervisor substitutes the real key, POST /v1/messages
-    UP-->>SBX: completion - claude writes /sandbox/summary.md
-    Op->>SBX: sandbox download summary.md
-    Op->>GW: sandbox delete + helm uninstall
-```
+![The walkthrough as a sequence: gateway add, sandbox create through the driver and the agent-sandbox controller, upload, claude in the sandbox calling the upstream through its supervisor, download, delete](./diagrams/walkthrough-sequence-light.svg#gh-light-mode-only)
+![The walkthrough as a sequence: gateway add, sandbox create through the driver and the agent-sandbox controller, upload, claude in the sandbox calling the upstream through its supervisor, download, delete](./diagrams/walkthrough-sequence-dark.svg#gh-dark-mode-only)
 
 ## A note on running the CLI in a container
 
@@ -76,7 +60,7 @@ gRPC-Web, a Go/Python/JS gRPC library), see
 - An `openshell` CLI on your host or in WSL (see the note above).
 - New to OpenShell? The gateway / driver / supervisor / agent roles
   and the credential-containment model are summarized in the
-  ["What you're building"](tutorial-anthropic-direct.md#what-youre-building)
+  ["What you're building"](install-without-script.md#what-youre-building)
   primer of the companion tutorial.
 
 ## 2. Bootstrap the cluster (one-time)
@@ -130,7 +114,7 @@ helm install ods oci://ghcr.io/st-gr/charts/openshell-driver-kyma \
 
 Expect: `STATUS: deployed`, pod `2/2 Running`. If post-install times
 out on `inference-provider-hook`, see
-[`getting-started.md`](getting-started.md) Troubleshooting.
+[Troubleshooting in Install without the script](install-without-script.md#troubleshooting).
 
 ## 5. Reach the gateway from your host
 
@@ -299,18 +283,8 @@ kubectl delete namespace "$NS"
 
 When `claude` ran, the path was:
 
-```
-agent (claude-code, in the workload pod)
-  │  POST <ANTHROPIC_BASE_URL>/v1/messages  with the placeholder key
-  ▼
-its supervisor pod (os-supervisor-<sandbox id>)
-  │  checks the request against the profile-derived network policy
-  │  substitutes the real key, only at the profile's host:port
-  ▼
-your in-cluster LLM upstream
-  ▼
-(real Anthropic / Bedrock / etc.)
-```
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-light.svg#gh-light-mode-only)
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-dark.svg#gh-dark-mode-only)
 
 The in-pod gateway (driver+gateway pod) holds the provider record and hands
 it to the supervisor, but never forwards request bytes.

@@ -1,3 +1,8 @@
+---
+title: SAP IAS
+description: Set up SAP Cloud Identity Services (IAS) as the gateway's identity provider.
+---
+
 # SAP Cloud Identity Services (IAS) as the gateway's identity provider
 
 This guide sets up an SAP Cloud Identity Services tenant (Identity

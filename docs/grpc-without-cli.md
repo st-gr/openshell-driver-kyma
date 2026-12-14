@@ -1,3 +1,8 @@
+---
+title: gRPC without the CLI
+description: Call the OpenShell gateway's gRPC API directly, without the openshell CLI.
+---
+
 # Calling the gateway directly — without the `openshell` CLI
 
 The in-pod gateway deployed by this chart (`gateway.enabled=true` and
@@ -196,8 +201,8 @@ and its subject must be a member of the workspace
 See [`sap-ias-setup.md`](sap-ias-setup.md) for a verified IAS setup.
 
 When `gateway.tls.enabled` is on, drop `-plaintext`. When mTLS is on,
-also pass `-cert <client.crt> -key <client.key>` (and `-cacert
-<ca.crt>` if you didn't trust the chart's self-signed CA OS-wide).
+also pass `-cert <client.crt> -key <client.key>` (and
+`-cacert <ca.crt>` if you didn't trust the chart's self-signed CA OS-wide).
 
 Remotely, through `gatewayIngress`, the gateway presents a public certificate
 and needs only the token. Drop `-plaintext`, `-cert` and `-key` (mTLS does not
@@ -215,12 +220,8 @@ grpcurl -H "authorization: Bearer ${TOKEN}" \
 The walkthrough's `claude` round-trip does not go through the gateway's gRPC
 API at all:
 
-```
-sandbox process  ─ANTHROPIC_BASE_URL, placeholder key──▶  its supervisor pod
-                                                                  │
-                                                                  ▼
-                                                  operator's in-cluster LLM upstream
-```
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-light.svg#gh-light-mode-only)
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-dark.svg#gh-dark-mode-only)
 
 Inference is an ordinary HTTP(S) request from the sandbox to the endpoint
 named in `inferenceProvider.baseUrl`. The workload pod has no network of its

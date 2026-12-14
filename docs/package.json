@@ -1,0 +1,25 @@
+{
+  "name": "openshell-driver-kyma-docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The openshell-driver-kyma documentation site (VitePress), deployed to GitHub Pages.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/sync-root-files.mjs && vitepress dev",
+    "build": "node scripts/sync-root-files.mjs && vitepress build && node scripts/check-base.mjs && node scripts/check-anchors.mjs",
+    "preview": "vitepress preview",
+    "test": "node --test scripts/*.test.mjs",
+    "check": "npm test && node scripts/check-links.mjs && node scripts/check-titles.mjs && node scripts/check-mustache.mjs && node scripts/check-setup-flags.mjs && node scripts/diagrams.mjs && npm run build",
+    "diagrams": "node scripts/render-diagrams.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "asciinema-player": "3.19.0",
+    "mermaid": "12.4.1",
+    "puppeteer-core": "26.1.0",
+    "vitepress": "^1.6.4"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "page": "upgrades",
+    "anchor": "upgrading-to-gateway-tls"
+  },
+  {
+    "page": "upgrades",
+    "anchor": "image-upgrades"
+  },
+  {
+    "page": "certificates",
+    "anchor": "certificates-from-cert-manager-or-gardener"
+  },
+  {
+    "page": "credential-drivers",
+    "anchor": "credential-drivers"
+  }
+]

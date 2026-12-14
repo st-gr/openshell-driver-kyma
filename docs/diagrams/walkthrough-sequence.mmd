@@ -1,0 +1,22 @@
+%% The walkthrough: upload a file, let Claude work on it, download the result.
+sequenceDiagram
+    autonumber
+    actor Op as you
+    participant GW as gateway
+    participant DRV as driver
+    participant CTRL as agent-sandbox<br/>controller
+    participant SBX as sandbox<br/>pods
+    participant UP as model<br/>upstream
+
+    Note over Op,CTRL: one-time setup: controller, namespace, Secret, helm install
+    Op->>GW: gateway add --local (through kubectl port-forward)
+    Op->>GW: sandbox create --provider ods-anthropic
+    GW->>DRV: CreateSandbox over the Unix socket
+    DRV->>CTRL: create the Sandbox CR and the supervisor pod
+    CTRL-->>SBX: start the workload pod, supervisor bootstraps, Ready
+    Op->>SBX: sandbox upload draft.md (rsync over ssh)
+    Op->>SBX: sandbox exec claude -p "read draft.md, write summary.md"
+    SBX->>UP: supervisor substitutes the real key, POST /v1/messages
+    UP-->>SBX: completion, claude writes /sandbox/summary.md
+    Op->>SBX: sandbox download summary.md
+    Op->>GW: sandbox delete, helm uninstall

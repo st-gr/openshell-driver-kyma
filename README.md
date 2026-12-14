@@ -1,5 +1,6 @@
 # openshell-driver-kyma
 
+[![Documentation](https://img.shields.io/badge/docs-st--gr.github.io%2Fopenshell--driver--kyma-0F766E?logo=readthedocs&logoColor=white)](https://st-gr.github.io/openshell-driver-kyma/)
 [![branch-checks](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/branch-checks.yml/badge.svg)](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/branch-checks.yml)
 [![helm-lint](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/helm-lint.yml/badge.svg)](https://github.com/st-gr/openshell-driver-kyma/actions/workflows/helm-lint.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -13,92 +14,34 @@ and Kagenti labels, plus configured sandbox environment) and Pod Security
 labels on managed-mode workspace namespaces. Wire-compatible with the
 upstream OpenShell gateway. A service inside a sandbox is reached the
 upstream way, with `openshell service expose` (see
-[`docs/getting-started.md`](docs/getting-started.md)).
+[`docs/install-without-script.md`](docs/install-without-script.md#reach-a-web-service-inside-a-sandbox)).
 
-```text
-openshell-gateway ── Unix domain socket ── openshell-driver-kyma (Rust, Tonic gRPC)
-                                                  │
-                                                  ├── upstream openshell-driver-kubernetes
-                                                  │     (every RPC: Sandbox CRs, supervisor pods,
-                                                  │      isolation, admission, workspace modes)
-                                                  └── Kyma layer
-                                                        (request labels and env,
-                                                         namespace PSA labels, /healthz /readyz)
-```
+Install it with one script: the try stage runs OpenShell on your Kyma cluster
+for you alone, reached through a port-forward, with Claude Code on your SAP AI
+Core models or an Anthropic API key. Run the script again and the same release
+opens to your team on the cluster's Kyma domain, with logins through SAP Cloud
+Identity Services.
+
+[![Recording: the setup script installs OpenShell on Kyma, a sandbox refuses connections its policy does not grant, and Claude Code answers through SAP AI Core](screencast/videos/hero/teaser.svg)](https://st-gr.github.io/openshell-driver-kyma/videos)
+
+![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](docs/diagrams/architecture-light.svg#gh-light-mode-only)
+![The gateway pod: openshell-gateway and openshell-driver-kyma talk ComputeDriver gRPC over a Unix domain socket; the driver runs upstream openshell-driver-kubernetes for every RPC and adds a thin Kyma layer](docs/diagrams/architecture-dark.svg#gh-dark-mode-only)
+
+## Documentation
+
+The documentation site is at **[st-gr.github.io/openshell-driver-kyma](https://st-gr.github.io/openshell-driver-kyma/)**:
+
+- [Try it in 15 minutes](https://st-gr.github.io/openshell-driver-kyma/try-it): the setup script, the try stage.
+- [Open it to your team](https://st-gr.github.io/openshell-driver-kyma/open-to-your-team): IAS login and the public gateway.
+- [Install without the script](https://st-gr.github.io/openshell-driver-kyma/install-without-script): the manual Helm install.
+- [Production deployment](https://st-gr.github.io/openshell-driver-kyma/production-deployment): every setting a
+  long-lived install needs.
+- [Configuration](https://st-gr.github.io/openshell-driver-kyma/configuration): the driver's options and their values keys.
+
+The pages are the Markdown files in [`docs/`](docs/), readable here on GitHub too.
 
 **Version 0.17.0** (upstream OpenShell v0.1.12). Upgrade notes for every
 release are in the [CHANGELOG](CHANGELOG.md).
-
-The chart also provides: in-place sandbox configuration updates (the driver
-re-adds its own environment to them), OTLP export options (`driver.otlp*`),
-pod label and annotation allowlists (`driver.allowedPodLabels`,
-`driver.allowedPodAnnotations`), `gatewayConfig` passthrough, credential
-drivers, certificates from cert-manager or Gardener, a gateway gRPC rate limit
-and remote access through `gatewayIngress`. See
-[`docs/production-deployment.md`](docs/production-deployment.md) and the
-[CHANGELOG](CHANGELOG.md).
-
-## Quick start
-
-If you have a Kyma cluster, `kubectl`, and an Anthropic-shaped LLM
-endpoint + API key, follow
-[`docs/tutorial-anthropic-direct.md`](docs/tutorial-anthropic-direct.md) —
-a linear ~15 minute end-to-end from an empty cluster to Claude running
-inside an isolated sandbox, using the upstream NVIDIA gateway image.
-
-For the more comprehensive walkthrough (install, creating sandboxes,
-private-in-cluster-upstream variants and troubleshooting) start at
-[`docs/getting-started.md`](docs/getting-started.md). The upload, inference
-and download flow, plus the SAP AI Core variant, is in
-[`docs/walkthrough-claude-files.md`](docs/walkthrough-claude-files.md).
-
-For production deploys (OIDC user auth, remote access through the Kyma ingress gateway, image
-digests pinned), see [`docs/production-deployment.md`](docs/production-deployment.md).
-To log users in with SAP Cloud Identity Services (IAS), see
-[`docs/sap-ias-setup.md`](docs/sap-ias-setup.md).
-
-For private VPN routing through SAP Cloud Connector, see
-[`docs/cloud-connector-setup.md`](docs/cloud-connector-setup.md).
-
-For installing the `openshell` CLI itself, see
-[`docs/install-cli.md`](docs/install-cli.md).
-
-For programmatic gRPC access without the CLI, see
-[`docs/openshell-api-programmatic-usage.md`](docs/openshell-api-programmatic-usage.md).
-
-## Configuration reference
-
-The driver container takes no command-line arguments: the Helm chart turns
-`values.yaml` keys into environment variables (`driver.*` and `namespace`).
-The driver accepts every option of upstream's `openshell-driver-kubernetes`
-under upstream's own names (long flag and `OPENSHELL_*` variable, as in
-`openshell-driver-kyma --help`), and adds four Kyma options that always
-start with `--kyma-` / `OPENSHELL_KYMA_`:
-
-| Flag | Values key | Default | Purpose |
-|------|------------|---------|---------|
-| `--kyma-disable-claude-telemetry` | `driver.disableClaudeTelemetry` | `false` | Adds `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` to every sandbox. |
-| `--kyma-sandbox-env` | `driver.sandboxEnv` | none | `KEY=VALUE` added to every sandbox. Comma-separated, so a value cannot contain a comma; `OPENSHELL_*` keys other than `OPENSHELL_LOG_LEVEL` are rejected. Keys must be letters, digits and `_` and not start with a digit; values must not contain line breaks. |
-| `--kyma-workspace-psa-level` | `driver.workspacePsaLevel` | `""` (flag); chart default `restricted` | Pod Security level for namespaces the driver creates in managed mode (`privileged`, `baseline`, `restricted`; empty leaves them unlabelled). |
-| `--kyma-health-port` | `driver.healthPort` | `9090` | Port for `/healthz` and `/readyz`. |
-
-The upstream options most deployments touch:
-
-| Values key | Upstream variable | Purpose |
-|------------|-------------------|---------|
-| `namespace` | `OPENSHELL_SANDBOX_NAMESPACE` | Namespace where Sandbox CRs are created (shared mode) |
-| `driver.workspaceMode` | `OPENSHELL_WORKSPACE_MODE` | `shared`, `managed` or `operator` |
-| `driver.socket` | `OPENSHELL_COMPUTE_DRIVER_SOCKET` | Unix socket the gateway connects to |
-| `driver.gatewayEndpoint` | `OPENSHELL_GRPC_ENDPOINT` | Gateway endpoint that sandboxes dial |
-| `driver.supervisorImage` | `OPENSHELL_SUPERVISOR_IMAGE` | Supervisor image, pinned by digest |
-| `driver.sandboxRuntimeImage` | `OPENSHELL_SANDBOX_RUNTIME_IMAGE` | Sandbox runtime image, pinned by digest |
-| `driver.allowDriverConfig` | `OPENSHELL_DRIVER_ADMISSION_CONFIG_JSON` | Whether callers may pass `driver_config`; `false` by default, as upstream's (also rendered into the gateway's config) |
-| `driver.resourceAdmission.{enabled,requiredLabels}` | `OPENSHELL_DRIVER_ADMISSION_CONFIG_JSON` | Approval labels an attached PVC must carry; upstream's built-in labels by default (also rendered into the gateway's config) |
-| `driver.logLevel` | `OPENSHELL_LOG_LEVEL` | Log level |
-
-Every other option is a `driver.*` key in `values.yaml`, named after the
-upstream option. The driver's health port serves only `/healthz` and
-`/readyz`; upstream traces over OTLP (`driver.otlpEndpoint`).
 
 ## Development
 

@@ -1,7 +1,12 @@
+---
+title: Production deployment
+description: The production runbook with OIDC login, remote access through the Kyma ingress and pinned images.
+---
+
 # Production deployment
 
 This runbook is for operators going beyond the in-cluster /
-port-forward path covered by [`getting-started.md`](getting-started.md).
+port-forward path covered by [Install without the script](install-without-script.md).
 It assumes you've already verified the chart works behind a port-forward
 and now want a production-grade install: OIDC user auth, remote access
 through the cluster's Istio ingress gateway, image digests pinned, an
@@ -139,7 +144,7 @@ gateway:
   # Remote access needs the gateway to serve TLS: the ingress gateway
   # re-encrypts to it and verifies its certificate against the chart CA.
   # Upgrading an install from before 0.10.0? Read "Upgrading to gateway TLS"
-  # in step 3 first.
+  # on the Upgrades page (upgrades.md) first.
   tls:
     enabled: true
 
@@ -213,14 +218,8 @@ provider profile that you attach to a sandbox. Each sandbox is a pair of pods,
 a workload pod that runs the agent and a hardened supervisor pod. The data
 flow:
 
-```text
-agent process   ── ANTHROPIC_BASE_URL, placeholder key ──▶  its supervisor pod
-(workload pod: no network of its own,                          │  checks the request against the
- ingress only from its supervisor)                             │  profile-derived network policy,
-                                                               │  substitutes the real key
-                                                               ▼  (only at the profile's host:port)
-                                                       your in-cluster LLM upstream
-```
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-light.svg#gh-light-mode-only)
+![A model call from a sandbox: the agent posts to ANTHROPIC_BASE_URL with a placeholder key; its supervisor pod checks the profile's network policy and puts the real key in, only at the profile's host:port, on the way to the upstream and the model](./diagrams/inference-path-dark.svg#gh-dark-mode-only)
 
 Who can see and do what:
 
@@ -316,23 +315,8 @@ the CA. Sandboxes hold such a certificate (the client TLS Secret), so anyone who
 can read it inside a sandbox can act as a user; use OIDC where that matters
 (upstream's model).
 
-### Upgrading to gateway TLS
-
-An install from before 0.10.0 has a gateway certificate that does not name the
-release's Service, which no client can verify, and the PKI hook never replaces
-an existing certificate. Before the upgrade that sets `gateway.tls.enabled`,
-delete the three PKI Secrets (all three: upstream's generator refuses a partial
-set); the upgrade creates them again:
-
-```bash
-kubectl -n openshell-system delete secret \
-  ods-openshell-driver-kyma-server-tls \
-  ods-openshell-driver-kyma-client-tls \
-  ods-openshell-driver-kyma-jwt-keys
-```
-
-Sandboxes from before the upgrade must be recreated: their pods carry the
-plaintext gateway endpoint and no certificate to verify the gateway with.
+Upgrading an install from before 0.10.0 to gateway TLS takes one step first; see
+[Upgrades](./upgrades.md#upgrading-to-gateway-tls).
 
 ### Choose the policy action
 
@@ -507,11 +491,7 @@ openshell status
   `helm template … --show-only templates/clusterrole.yaml --show-only templates/clusterrolebinding.yaml`.
   The ServiceAccount does not change, so the binding keeps matching on later
   upgrades.
-- **Image upgrades.** Resolve the new digest, edit the values overlay,
-  `helm upgrade`. The chart's `checksum/values` annotation rolls the
-  pod automatically. Pass your values file each time; do not use
-  `--reuse-values`, which keeps the previous chart's defaults and ignores
-  the new chart's.
+- **Image upgrades.** See [Upgrades](./upgrades.md#image-upgrades).
 - **NetworkPolicy.** Sandbox network access is governed by OpenShell's
   sandbox policy, which the supervisor enforces (`openshell sandbox create
   --policy`, and the rules a provider profile contributes; see NVIDIA's
@@ -591,7 +571,7 @@ openshell service list web
 
 The gateway relays the URL to the loopback port through the supervisor. With
 the CLI on a `kubectl port-forward` to the gateway (the setup in
-[`getting-started.md`](getting-started.md)), Chrome resolves
+[Install without the script](install-without-script.md)), Chrome resolves
 `*.openshell.localhost` to the forwarded port by itself; `curl` needs
 `--resolve default--web.openshell.localhost:8080:127.0.0.1`. A server bound to
 `0.0.0.0` or `[::]` opens the relay but never answers.
@@ -625,97 +605,11 @@ Things to know:
 
 Sandbox pods themselves are never published.
 
-## Certificates from cert-manager or Gardener
+## Certificates, credential drivers and upgrades
 
-By default the chart's PKI hook creates the gateway's certificates. Set
-`gateway.certManager.enabled: true` (with `gateway.tls.enabled`) to have
-cert-manager or Gardener's certificate service issue them instead:
-
-```yaml
-gateway:
-  tls:
-    enabled: true
-  certManager:
-    enabled: true
-    api: cert-manager.io          # or cert.gardener.cloud
-    # caDuration: 87600h
-    # certificateDuration: 8760h
-    # certificateRenewBefore: 720h
-    # serverDnsNames: [gw.example.org]
-```
-
-- **The issuer must already be installed.** Kyma does not ship cert-manager.
-  Install it first (or enable Gardener's certificate service for
-  `cert.gardener.cloud`); without its CRDs Helm refuses the release on the
-  unknown Issuer and Certificate kinds.
-- The chart creates, in the release namespace, a self-signed Issuer, a CA
-  Certificate, a CA Issuer, and server and client Certificates. They write the
-  same Secret names the PKI hook would have (`gateway.sandboxJwt.serverTlsSecretName`
-  and `clientTlsSecretName`), so the gateway and the sandboxes mount what they
-  always mounted. The PKI hook then creates only the sandbox JWT keys.
-- **On a first install the gateway pod shows `FailedMount` events until the
-  server Secret is issued.** That is expected: the pod starts as soon as
-  cert-manager or Gardener has written the Secret. If it stays that way, look at
-  the Certificate (`kubectl -n <namespace> describe certificate`).
-- **Durations.** All three are Go durations in hours, minutes and seconds.
-  `certificateDuration` must be at least twice `certificateRenewBefore`, for both
-  APIs, and `caDuration` must exceed `certificateDuration + certificateRenewBefore`:
-  Gardener refuses a certificate that outlives its CA, and cert-manager cuts it
-  short. The chart always sets `caDuration` explicitly (ten years by default) and
-  fails the render when the rule is broken.
-- **CA renewal.** The Istio ingress verifies the gateway against the ConfigMap
-  `<fullname>-gateway-ca`, which a post-install Job fills from the server
-  Secret's `ca.crt` (only with `gatewayIngress.enabled`). When the CA is renewed,
-  the ingress keeps trusting the old one until the Job runs again: run
-  `helm upgrade` with the same values to refresh the ConfigMap.
-- **Switching an existing install** between the PKI hook and cert-manager or
-  Gardener, in either direction: delete the server, client and JWT-keys Secrets,
-  run `helm upgrade`, restart the gateway, and recreate or restart the running
-  sandboxes, which keep their mounted copy of the old `ca.crt`. Without the
-  deletion, the hook's mixed-state refusal or the issuer's takeover decides the
-  outcome.
-
-## Credential drivers
-
-By default the gateway keeps provider credentials, encrypted, in its own
-database. `gateway.credentialDrivers` moves them to an external store; at most
-one backend can be enabled.
-
-```yaml
-gateway:
-  credentialDrivers:
-    kubernetesSecrets:
-      enabled: true
-      namespace: openshell-credentials
-      createNamespace: true
-    # or
-    vault:
-      enabled: true
-      address: https://vault.example.org:8200
-      role: openshell
-```
-
-- **Switching stores orphans stored credentials.** The credentials already
-  stored stay in the gateway database, unread; create the providers again after
-  the switch. While a driver is selected the chart renders no
-  key-encryption-key Secret or environment variable. The generated Secret is
-  kept, so switching back reuses it and the old credentials decrypt again if the
-  database was persisted.
-- **Kubernetes Secrets.** The default namespace is the release namespace. The
-  chart's Role grants `get`, `create`, `patch` and `delete` on every Secret in
-  that namespace, and it is bound to the gateway's ServiceAccount, which the
-  driver shares: the driver gains the same access. Use a dedicated namespace
-  (`namespace`, with `createNamespace: true` to have the chart create it; the
-  Namespace is kept on uninstall so that removing the gateway cannot delete the
-  credentials). The sandbox namespace is refused.
-- **Vault** (HashiCorp Vault or OpenBao). The Vault policy and the Kubernetes
-  auth role's binding are yours to set up. Non-loopback addresses must use
-  HTTPS; `caConfigMapName` names a ConfigMap whose `ca.crt` signs a private Vault
-  CA. With `networkPolicy.enabled` the pod may reach the address's port (443 for
-  https, 8200 for http without a port).
-- **SPIFFE.** `gateway.providerTokenGrants.spiffe.enabled` mounts the SPIFFE CSI
-  driver's Workload API socket (a SPIRE agent must run on the node) for dynamic
-  provider token grants.
+- [Certificates](./certificates.md): cert-manager or Gardener issue the gateway's certificates.
+- [Credential drivers](./credential-drivers.md): provider credentials in Kubernetes Secrets or Vault.
+- [Upgrades](./upgrades.md): chart and image upgrades, and the step before gateway TLS.
 
 ## Extra gateway settings: gatewayConfig
 

@@ -1,0 +1,29 @@
+%% The manual install, step by step.
+flowchart TB
+    P["Prerequisites<br/>Kyma cluster, kubectl, helm,<br/>Anthropic endpoint and API key,<br/>a host for the openshell CLI"]
+    subgraph S1["1 · Cluster bootstrap"]
+        direction LR
+        C1["agent-sandbox<br/>controller"]
+        C2["namespace openshell-system<br/>Pod Security: privileged"]
+        C3["Secret<br/>my-anthropic-creds"]
+    end
+    subgraph S2["2 · Values overlay"]
+        V["inferenceProvider:<br/>baseUrl, modelId, credential Secret"]
+    end
+    subgraph S3["3 · helm install the chart"]
+        POD["driver + gateway pod, 2/2"]
+        HOOK["hook Job: import the provider profile,<br/>create the provider"]
+    end
+    S45["4–5 · install the openshell CLI,<br/>port-forward :8080, gateway add --local"]
+    subgraph S6["6 · Claude in a sandbox"]
+        CREATE["sandbox create --provider ods-anthropic"]
+        RUN["claude -p, or the TUI"]
+        PATH["agent → its supervisor pod →<br/>real key at the profile's host:port → upstream"]
+    end
+    S7["7 · teardown: sandbox delete,<br/>helm uninstall, delete the namespace"]
+
+    P --> S1 --> S2 --> S3
+    HOOK -.->|"reads the key"| C3
+    S3 --> S45 --> CREATE --> RUN
+    RUN === PATH
+    S6 --> S7

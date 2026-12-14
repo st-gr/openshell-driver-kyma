@@ -85,7 +85,7 @@ gateway:
   # The gateway image defaults to a digest of upstream v0.1.12 (values.yaml).
   # Leave `image` unset unless you are moving `upstream.version` too.
 
-  # `openshell service expose` through a port-forward, as getting-started.md
+  # `openshell service expose` through a port-forward, as install-without-script.md
   # shows. Upstream's chart turns gateway service routing off for Kubernetes;
   # remove this line to follow it (gatewayIngress.serviceHosts turns it on by
   # itself).
@@ -130,7 +130,7 @@ gatewayService:
 # unless gateway.oidc.{issuer,audience,clientId} are set (the chart never
 # publishes an unauthenticated gateway) and gateway.tls.enabled is true (the
 # gateway serves TLS; the ingress gateway re-encrypts to it). An install from
-# before 0.10.0 regenerates its PKI first. See docs/production-deployment.md.
+# before 0.10.0 regenerates its PKI first. See docs/upgrades.md#upgrading-to-gateway-tls.
 gatewayIngress:
   enabled: false
   domain: ""               # e.g. your-cluster-id.kyma.ondemand.com
