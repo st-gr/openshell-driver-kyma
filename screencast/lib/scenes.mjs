@@ -31,3 +31,27 @@ export function findMarker(steps, marker, after = -1) {
   for (let i = after + 1; i < steps.length; i++) { seen += plain(steps[i].out); if (seen.includes(want)) return i; }
   return -1;
 }
+
+// A section's steps: its slide's lines, or its recordings one after the other (cast and k: which event of which one).
+export function sectionPicture({ slide, casts }, readCast) {
+  if (slide) return { steps: slideSteps(slide) };
+  const steps = []; const sizes = {}; let from = 0;
+  for (const cast of casts) {
+    const c = castSteps(readCast(cast)); sizes[cast] = { cols: c.cols, rows: c.rows, outputs: c.steps.map((s) => s.out) };
+    c.steps.forEach((s, k) => steps.push({ t: round(from + s.t), out: s.out, cast, k }));
+    from = steps[steps.length - 1].t + 1;
+  }
+  return { steps, sizes };
+}
+
+// The step each of a section's cues belongs to: null for the section's start.
+export function cueSteps(n, cues, steps) {
+  let last = -1; let before = 'its start';
+  return cues.map(({ marker }) => {
+    if (marker === null) { if (last >= 0) throw new Error(`section ${n}: a cue without a text must come first`); return null; }
+    const i = findMarker(steps, marker, last);
+    if (i < 0) throw new Error(`section ${n}: "${marker}" does not appear after ${before}`);
+    last = i; before = `"${marker}"`;
+    return i;
+  });
+}
