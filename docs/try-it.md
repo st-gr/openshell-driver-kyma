@@ -112,7 +112,9 @@ openshell --gateway ods-local sandbox create --name first --provider ods-anthrop
 openshell --gateway ods-local sandbox connect first
 ```
 
-Inside the sandbox, run `claude`. The sandbox sees the model and the endpoint,
+Inside the sandbox, run `claude`. To leave, press Ctrl-D: the sandbox keeps
+running, and `sandbox connect first` takes you back in. `exit` would end its
+shell for good. The sandbox sees the model and the endpoint,
 and a placeholder instead of a key: the sandbox's supervisor puts the provider's
 key into the requests on their way out. With an Anthropic API key, that is your
 key. With SAP AI Core it is a key the script generated, and your service key

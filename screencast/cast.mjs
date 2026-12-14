@@ -3,12 +3,15 @@
 // Adapted from sail-proxy's screencast/cast.js (same author), licensed for this repository under Apache-2.0.
 // Records the casts of a video: node cast.mjs <video> <name>|--all. Definitions come from
 // videos/<video>/casts.mjs; the scrubbed cast goes to videos/<video>/casts/<name>.cast (committed), the raw
-// output to out/<video>/casts/<name>.raw.log (mode 600, gitignored) for the operator's eyes only.
+// output to out/<video>/casts/<name>.raw.log (mode 600, gitignored) for the operator's eyes only. A cast marked
+// `installs` refuses to start while the demo installation exists, and removes it again when the take fails.
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { recordCast, serialize, castText, blankEvents } from './lib/cast.mjs';
 import { loadMap } from './lib/check.mjs';
+import { demoExists, downCommands, NAMESPACE, RELEASE } from './lib/demo.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [video, which] = process.argv.slice(2);
@@ -32,7 +35,12 @@ for (const name of names) {
   try {
     const def = casts[name];
     if (!def) throw new Error('not defined');
-    const r = await recordCast({ title: `${video}/${name}`, ...def }, { map, log: (l) => console.log(`  ${l}`) });
+    // A take that installs starts from nothing, and leaves nothing behind when it fails halfway.
+    if (def.installs && demoExists()) throw new Error(`${NAMESPACE} exists already: run node demo.mjs down first`);
+    const r = await recordCast({ title: `${video}/${name}`, ...def }, { map, log: (l) => console.log(`  ${l}`) }).catch((e) => {
+      if (def.installs) for (const [cmd, ...args] of downCommands({ release: RELEASE, namespace: NAMESPACE })) spawnSync(cmd, args, { stdio: 'inherit' });
+      throw e;
+    });
     writeRaw(name, r.raw);
     if (r.misses.length) throw new Error(`redaction miss: ${r.misses.join(', ')} (raw output kept in out/${video}/casts/${name}.raw.log)`);
     const dir = join(here, 'videos', video, 'casts'); mkdirSync(dir, { recursive: true });

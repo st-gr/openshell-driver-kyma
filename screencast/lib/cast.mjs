@@ -22,10 +22,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // (base64, hex, JWT); a generic rule may hit a harmless digest, which costs nothing. Colour codes and blanks between
 // the label and the value, in any order (inquirer writes `:` code blank code), belong to the label, and so do
 // cursor moves (Ink draws a blank as a move to a column); a colour code may also end the label before its colon; escape codes alone are no value, nor are a whole local URL (no
-// credentials in it; a query or fragment ends the exemption, so a value in it stays masked).
+// credentials in it; a query or fragment ends the exemption, so a value in it stays masked) or the name of one of the
+// demo release's Secrets (demo- and words, no digits).
 export const MASK = '••••••••';
 export const SCRUB = [
-  [/((?:secret|password|passwd|token|cookie|api[_ -]?key)[a-z0-9_ -]*(?:\x1b\[[0-9;]*m)*[ \t]*[:=](?:[ \t]|\x1b\[[0-9;]*[mCG])*["']?)((?!=+(?![^\s"',;\x1b]))(?!\[[^\]\r\n]* [^\]\r\n]*\])(?!https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^\s\"'@?#]*)?(?=[\s\"',;\x1b]|$))[^\s"',;\x1b][^\s"',;\x1b]{7,})/gi, `$1${MASK}`],
+  [/((?:secret|password|passwd|token|cookie|api[_ -]?key)[a-z0-9_ -]*(?:\x1b\[[0-9;]*m)*[ \t]*[:=](?:[ \t]|\x1b\[[0-9;]*[mCG])*["']?)((?!=+(?![^\s"',;\x1b]))(?!demo(?:-[a-z]+)+(?=[\s,]|$))(?!\[[^\]\r\n]* [^\]\r\n]*\])(?!https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^\s\"'@?#]*)?(?=[\s\"',;\x1b]|$))[^\s"',;\x1b][^\s"',;\x1b]{7,})/gi, `$1${MASK}`],
   // A long token in one base64 alphabet, standard (+ /) or URL-safe (- _): a URL path mixes both and stays.
   [/\b(?:[A-Za-z0-9+/]{40,}={0,2}|[A-Za-z0-9_-]{40,}={0,2})/g, '<redacted>']
 ];
@@ -267,6 +268,9 @@ export const outputMatches = (buf, w) => {
   return typeof w === 'string' && plain.replace(/\s+/g, '').includes(w.replace(/\s+/g, ''));
 };
 const matches = outputMatches;
+// A recording opens on the prompt `clear` leaves behind, in the colours the shell gave it.
+export const firstScreen = (buf) => /\x1b\[[23]J(?![\s\S]*\x1b\[[23]J)(?:\x1b\[H)?([\s\S]*\$ )$/.exec(buf)?.[1] ?? '$ ';
+
 async function until(fn, ms, what, alive = () => {}) {
   const t = Date.now();
   while (!fn()) { alive(); if (Date.now() - t > ms) throw new Error(`timeout after ${ms} ms waiting for ${what}`); await sleep(50); }
@@ -298,7 +302,7 @@ export async function recordCast(def, { map = {}, env: outer = process.env, log 
     await prompt(15000);
     for (const c of setup) { buf = ''; child.stdin.write(`${c}\r`); await prompt(); log(`setup: ${c.split(' ')[0]}`); }
     buf = ''; child.stdin.write('clear\r'); await prompt(5000);
-    t0 = Date.now(); on = true; raw.push([0, '$ ']);
+    t0 = Date.now(); on = true; raw.push([0, firstScreen(buf)]);
     for (const c of commands) {
       // A title card is written into the recording, not typed: the shell never sees it. Ctrl-L then has the
       // shell (or the sandbox's shell) clear the screen and draw its prompt again for the next command.
@@ -331,7 +335,11 @@ export async function recordCast(def, { map = {}, env: outer = process.env, log 
       }
       await prompt(cmdMs); await sleep(holdMs);
     }
-    on = false; child.stdin.write('exit\r'); await sleep(200); child.stdin.end();
+    // Ctrl-D first: in a sandbox it only disconnects, while `exit` would end the sandbox's main process and no later
+    // recording could connect again. `exit` follows once a prompt is back; at the first shell Ctrl-D has left already.
+    on = false; buf = ''; child.stdin.write('\x04');
+    if (await prompt(5000).then(() => true, () => false)) child.stdin.write('exit\r');
+    await sleep(200); child.stdin.end();
   } catch (e) {
     // What the program printed up to the failure (a prompt that never came) is the operator's way to see why.
     e.raw = raw; throw e;
