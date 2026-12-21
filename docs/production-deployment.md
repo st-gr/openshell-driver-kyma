@@ -137,7 +137,7 @@ imagePullSecrets:
 gateway:
   enabled: true
   # The gateway, supervisor and sandbox-runtime images default to digests of
-  # the upstream OpenShell release named by `upstream.version` (v0.1.12). Leave
+  # the upstream OpenShell release named by `upstream.version` (v0.1.13). Leave
   # them alone unless you move that version too: they must match each other
   # and the driver.
 
@@ -640,6 +640,10 @@ sandboxes never send telemetry.
 
 ## Known limitations
 
+- **One gateway replica, replaced with `Recreate`.** The gateway keeps its state
+  in SQLite on a ReadWriteOnce volume, which two pods cannot share, so
+  upstream's replica count, autoscaler and rolling-update settings (v0.1.13's
+  `workload.rollout`) have no value in this chart.
 - **Operator mode** (`driver.workspaceMode=operator`): the namespace owner must
   grant the driver a Role in each operator namespace: `create` and `delete` on
   Secrets, and, since upstream v0.1.7 (whose in-place sandbox updates must rule
@@ -655,9 +659,9 @@ sandboxes never send telemetry.
 - **No supervisor app listener** (upstream v0.1.7's
   `sandbox_runtime.app_listener`). It belongs to the in-gateway driver and the
   shared-supervisor pods, which this chart does not render; upstream's
-  standalone driver leaves it off, and so does this one. Since v0.1.8 the driver
-  serves upstream's `ResolveSupervisorAppEndpoint`, which therefore answers "no
-  endpoint", as upstream's standalone driver does.
+  standalone driver leaves it off, and so does this one. Since upstream v0.1.13
+  the supervisor registers its application endpoints with the gateway itself, and
+  compute drivers, this one included, no longer serve an app-endpoints service.
 - **No Istio sidecars in sandbox workloads.** Upstream refuses a workload pod
   that receives a projected ServiceAccount token, which a sidecar brings, so
   sandbox workloads always carry `sidecar.istio.io/inject: "false"`

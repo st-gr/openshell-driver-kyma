@@ -82,7 +82,7 @@ imagePullSecrets: []
 # never reaches Ready.
 gateway:
   enabled: true
-  # The gateway image defaults to a digest of upstream v0.1.12 (values.yaml).
+  # The gateway image defaults to a digest of upstream v0.1.13 (values.yaml).
   # Leave `image` unset unless you are moving `upstream.version` too.
 
   # `openshell service expose` through a port-forward, as install-without-script.md

@@ -81,7 +81,7 @@ try good-p5-ca-no-issuer '' t --set gateway.oidc.caConfigMapName=issuer-ca
 
 # 7. Pod plumbing: SA annotations, grace period, probe timings, host aliases, JWT Secret mode.
 try good-p7 '' t --set serviceAccount.annotations.a=b --set sandboxServiceAccount.annotations.c=d \
-	--set gateway.terminationGracePeriodSeconds=60 --set gateway.probes.liveness.periodSeconds=20 \
+	--set gateway.terminationGracePeriodSeconds=90 --set gateway.probes.liveness.periodSeconds=20 \
 	--set-string gateway.sandboxJwt.secretDefaultMode=0440 --set driver.hostGatewayIp=10.0.0.1
 try good-p7-tls '' t --set gateway.tls.enabled=true
 try good-p7-int-mode '' t --set gateway.sandboxJwt.secretDefaultMode=288
@@ -509,6 +509,23 @@ try bad-s1-spiffe-broker 'gatewayConfig must not set openshell.gateway.spiffe_br
 try good-s2-preflight-offline '' t --set storageClass.preflight.enabled=true --set gateway.dbPersistence.enabled=true
 try good-s2-preflight-class '' t --set storageClass.preflight.enabled=true --set gateway.dbPersistence.enabled=true \
 	--set gateway.dbPersistence.storageClassName=standard
+# 24. Upstream v0.1.13: the workspace volume kind, its maximum size and its ephemeral-storage
+# request (driver env, set only when given), and the gateway Service's appProtocol
+# (grpc unless set; "" omits it).
+try good-t1-workspace '' t --set driver.sandboxStorageVolume=empty_dir --set driver.sandboxMaxStorageSize=20Gi \
+	--set driver.sandboxRequestEphemeralStorage=true
+try good-t1-workspace-pvc '' t --set driver.sandboxStorageVolume=persistent_volume_claim
+try bad-t1-volume 'driver.sandboxStorageVolume must be empty, persistent_volume_claim or empty_dir' t \
+	--set driver.sandboxStorageVolume=tmpfs
+try bad-t1-ephemeral-string 'driver.sandboxRequestEphemeralStorage must be a boolean' t \
+	--set-string driver.sandboxRequestEphemeralStorage=true
+try good-t1-otlp-reload '' t --set driver.otlpTlsReloadIntervalSeconds=300
+try bad-t1-otlp-reload-zero 'driver.otlpTlsReloadIntervalSeconds must be empty or a whole number of seconds from 1' t \
+	--set driver.otlpTlsReloadIntervalSeconds=0
+try bad-t1-otlp-reload-text 'driver.otlpTlsReloadIntervalSeconds must be empty or a whole number of seconds from 1' t \
+	--set-string driver.otlpTlsReloadIntervalSeconds=5m
+try good-t2-app-protocol '' t --set gatewayService.appProtocol=kubernetes.io/h2c
+try good-t2-app-protocol-off '' t --set-string gatewayService.appProtocol=
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
 import yaml
@@ -817,7 +834,7 @@ for case in ("good-p7", "good-p7-tls", "good-p7-int-mode"):
     if "startupProbe" in drv:
         failures.append(f"{case}: driver gained a startupProbe")
     grace = spec.get("terminationGracePeriodSeconds")
-    if grace != (60 if case == "good-p7" else 30):
+    if grace != (90 if case == "good-p7" else 60):
         failures.append(f"{case}: terminationGracePeriodSeconds is {grace}")
     want_mode = 288 if case in ("good-p7", "good-p7-int-mode") else 256
     if mode_of(case, "sandbox-jwt") != want_mode:
@@ -1427,6 +1444,31 @@ if (env.get("OPENSHELL_POLICY_DNS_IPV6_EGRESS", {}).get("value"),
 env = env_of(driver_container("good-p1-defaults"))
 if "OPENSHELL_POLICY_DNS_IPV6_EGRESS" in env or "OPENSHELL_NAT64_PREFIXES" in env:
     failures.append("good-p1-defaults: IPv6 egress options rendered by default")
+
+# 24. The workspace options reach the driver env only when set; appProtocol follows upstream.
+env = env_of(driver_container("good-t1-workspace"))
+got = tuple(env.get(k, {}).get("value") for k in ("OPENSHELL_K8S_WORKSPACE_VOLUME",
+            "OPENSHELL_K8S_WORKSPACE_MAX_STORAGE_SIZE", "OPENSHELL_K8S_WORKSPACE_REQUEST_EPHEMERAL_STORAGE"))
+if got != ("empty_dir", "20Gi", "true"):
+    failures.append(f"good-t1-workspace: driver env is {got}")
+if env_of(driver_container("good-t1-workspace-pvc")).get("OPENSHELL_K8S_WORKSPACE_VOLUME", {}).get("value") != "persistent_volume_claim":
+    failures.append("good-t1-workspace-pvc: OPENSHELL_K8S_WORKSPACE_VOLUME is not persistent_volume_claim")
+if env_of(driver_container("good-t1-otlp-reload")).get("OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS", {}).get("value") != "300":
+    failures.append("good-t1-otlp-reload: OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS is not 300")
+env = env_of(driver_container("good-p1-defaults"))
+for k in ("OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS", "OPENSHELL_K8S_WORKSPACE_VOLUME", "OPENSHELL_K8S_WORKSPACE_MAX_STORAGE_SIZE",
+          "OPENSHELL_K8S_WORKSPACE_REQUEST_EPHEMERAL_STORAGE"):
+    if k in env:
+        failures.append(f"good-p1-defaults: {k} rendered by default")
+def grpc_port(case):
+    for d in docs(case):
+        if d.get("kind") == "Service" and d["metadata"]["name"] == "t-openshell-driver-kyma":
+            return next((p for p in d["spec"]["ports"] if p["name"] == "grpc"), None)
+for case, want in (("good-p1-defaults", "grpc"), ("good-t2-app-protocol", "kubernetes.io/h2c"),
+                   ("good-t2-app-protocol-off", None)):
+    port = grpc_port(case)
+    if port is None or port.get("appProtocol") != want:
+        failures.append(f"{case}: gateway Service grpc port is {port!r}, want appProtocol {want!r}")
 
 # Upstream v0.1.11's storageClass.preflight is off unless set, as there.
 values = yaml.safe_load((chart / "values.yaml").read_text())
