@@ -2,7 +2,7 @@
 // What the intro, section and outro cards say; lib/stage/stage.html draws them.
 export const SITE = 'st-gr.github.io/openshell-driver-kyma';
 export const REPO = 'github.com/st-gr/openshell-driver-kyma';
-const FINE = 'Apache-2.0 · Not developed by or endorsed by SAP SE or NVIDIA. SAP, SAP AI Core and SAP BTP are trademarks of SAP SE.';
+export const FINE = 'Apache-2.0 · Not developed by or endorsed by SAP SE or NVIDIA. SAP, SAP AI Core and SAP BTP are trademarks of SAP SE.';
 
 export function cardModel({ meta, sections }, { scene, n }, version) {
   if (scene === 'intro') return { kind: 'intro', kicker: meta.kicker, title: meta.title, subtitle: meta.subtitle, site: SITE, version: `v${version}` };

@@ -14,7 +14,8 @@ if (!video || !existsSync(stills)) { console.error('usage: node check-video.mjs 
 try {
   const map = loadMap(readFileSync(join(ROOT, 'redact.local.json'), 'utf8')); delete map._comment;
   if (!Object.keys(map).length) throw new Error('redact.local.json is empty: run npm run map');
-  const texts = [join(dir, 'script.md'), ...readdirSync(join(dir, 'casts')).map((f) => join(dir, 'casts', f))];
+  // The teaser (teaser-video.mjs) has no script: its shot list is the text, its pictures are drawn from the videos' casts.
+  const texts = video === 'teaser' ? [join(ROOT, 'teaser', 'shots.mjs')] : [join(dir, 'script.md'), ...readdirSync(join(dir, 'casts')).map((f) => join(dir, 'casts', f))];
   const hits = scan(texts, { map, readFile: (f) => readFileSync(f, 'utf8') });
   for (const h of hits) console.error(`${basename(h.file)}:${h.line}: ${h.pattern}`);
   const files = readdirSync(stills).filter((f) => f.endsWith('.png')).sort().map((f) => join(stills, f));

@@ -42,9 +42,10 @@ export async function withStage(draw) {
     await page.goto(`http://127.0.0.1:${server.address().port}/stage.html`, { waitUntil: 'load' });
     const stage = (method, ...args) => page.evaluate((m, a) => window.stage[m](...a), method, args);
     await stage('ready');
-    const shot = async (file) => {
+    // clear: the page's background stays transparent (a layer that goes over other pictures).
+    const shot = async (file, { clear = false } = {}) => {
       if (errors.length) throw new Error(`the stage page failed: ${errors[0]}`);
-      mkdirSync(dirname(file), { recursive: true }); await page.screenshot({ path: file });
+      mkdirSync(dirname(file), { recursive: true }); await page.screenshot({ path: file, omitBackground: clear });
     };
     return await draw({ stage, shot });
   } finally { await browser.close(); server.close(); }

@@ -5,7 +5,7 @@
   "description": "Terminal recordings for the documentation site: scripted casts, redaction and the leak refusal.",
   "type": "module",
   "scripts": {
-    "test": "node --test lib/*.test.mjs",
+    "test": "node --test lib/*.test.mjs teaser/*.test.mjs",
     "map": "node redact-map.mjs",
     "cast": "node cast.mjs"
   },

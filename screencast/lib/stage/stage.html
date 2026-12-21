@@ -34,6 +34,22 @@
   #card .ln b { display: inline-block; width: 130px; }
   #card .fine { font-size: 22px; line-height: 1.5; color: #9CA3AF; margin-top: 60px; }
 
+  /* The teaser's cards (teaser/layers.mjs) and its punch lines, drawn on a clear page and laid over the footage. */
+  #card .big { position: absolute; left: 50%; top: 46%; width: 440px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 60px rgba(45, 212, 191, .45)); }
+  #card .name { position: absolute; left: 0; right: 0; top: 74%; text-align: center; font-size: 76px; }
+  #card .tag { position: absolute; left: 150px; right: 150px; top: 50%; transform: translateY(-50%); font-size: 124px; line-height: 1.08; }
+  #card .tag span { opacity: 0; }
+  #card .tag span.on { opacity: 1; }
+  #card .tag span.last { color: #2DD4BF; }
+  #card .cta { font-size: 54px; font-weight: 700; color: #FFFFFF; margin-top: 44px; }
+  #card .cta::after { content: ' →'; color: #2DD4BF; }
+  body.clear { background: transparent; }
+  #punch .word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #punch .word span { padding: 20px 60px 30px; border-radius: 20px; background: rgba(11, 17, 24, .86); box-shadow: 0 0 0 2px rgba(45, 212, 191, .4), 0 24px 70px rgba(0, 0, 0, .65);
+    text-align: center; white-space: pre-line; font-size: 140px; font-weight: 800; line-height: 1.05; letter-spacing: -.03em; color: #FFFFFF; text-shadow: 0 0 36px rgba(45, 212, 191, .6); }
+  #punch .lower { position: absolute; left: 100px; bottom: 100px; padding: 22px 40px 24px 34px; background: rgba(15, 23, 32, .92); border-radius: 0 14px 14px 0;
+    box-shadow: inset 10px 0 0 #2DD4BF, 0 12px 40px rgba(0, 0, 0, .5); font-size: 60px; font-weight: 800; line-height: 1.15; color: #FFFFFF; white-space: pre-line; }
+
   #slide { padding: 130px 150px; }
   #slide h1 { font-size: 66px; margin-bottom: 64px; }
   #slide li { list-style: none; font-size: 42px; line-height: 1.35; padding: 0 0 38px 62px; position: relative; visibility: hidden; }
@@ -55,12 +71,13 @@
 <body>
 <div class="scene" id="card"></div>
 <div class="scene" id="slide"><h1></h1><ul></ul></div>
+<div class="scene" id="punch"></div>
 <div class="scene" id="terminal"><div class="window"><div class="bar"><span id="bar-title"></span><b id="bar-step"></b></div><div id="term"></div></div></div>
 <script src="/player/asciinema-player.min.js"></script>
 <script>
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const $ = (id) => document.getElementById(id);
-  const show = (id) => { for (const s of document.querySelectorAll('.scene')) s.classList.toggle('on', s.id === id); };
+  const show = (id) => { for (const s of document.querySelectorAll('.scene')) s.classList.toggle('on', s.id === id); document.body.classList.toggle('clear', id === 'punch'); };
   const logo = () => { const i = el('img', 'logo'); i.src = '/logo.svg'; return i; };
   // Two frames: the first may still hold the picture before the change.
   const painted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -76,6 +93,17 @@
       } else if (m.kind === 'card') {
         col.append(el('div', 'num', String(m.n)), el('h1', '', m.title), el('p', 'sub', m.subtitle));
         const dots = el('div', 'dots'); for (let i = 1; i <= m.total; i++) dots.append(el('i', i <= m.n ? 'on' : '')); c.append(col, dots);
+      } else if (m.kind === 'plain') {
+      } else if (m.kind === 'logo') {
+        const i = logo(); i.className = 'big'; c.append(i, el('h1', 'name', m.name));
+      } else if (m.kind === 'tagline') {
+        const t = el('h1', 'tag');
+        m.words.forEach((w, i) => { const s = el('span', i < m.shown ? 'on' : '', w); if (i === m.shown - 1) s.classList.add('last'); t.append(s, document.createTextNode(' ')); });
+        c.append(t);
+      } else if (m.kind === 'end') {
+        col.append(el('div', 'kick', m.kicker), el('h1', '', m.title), el('div', 'cta', m.cta));
+        for (const [k, v] of m.lines) { const ln = el('div', 'ln'); ln.append(el('b', '', k), v); col.append(ln); }
+        col.append(el('p', 'fine', m.fine)); c.append(col, logo());
       } else {
         col.append(el('h1', '', 'Learn more'));
         for (const [k, v] of m.lines) { const ln = el('div', 'ln'); ln.append(el('b', '', k), v); col.append(ln); }
@@ -83,6 +111,8 @@
       }
       show('card'); await Promise.all([...c.querySelectorAll('img')].map((i) => i.decode())); await painted();
     },
+    // A punch line on a clear page: style 'word' big in the middle, 'lower' as a label at the bottom left.
+    async punch(text, style) { const box = el('div', style); box.append(style === 'word' ? el('span', '', text) : text); $('punch').replaceChildren(box); show('punch'); await painted(); },
     async slide(title, lines) {
       $('slide').querySelector('h1').textContent = title;
       $('slide').querySelector('ul').replaceChildren(...lines.map((l) => el('li', '', l))); show('slide'); await painted();
