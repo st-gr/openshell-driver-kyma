@@ -3,7 +3,7 @@
 // under Apache-2.0.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { typedUnits, scrub, scrubEvents, coalesce, serialize, castText, castSeconds, keys, resolveSend, castHeader, verify, unwrapped, secretsEnv, maskRedraw, recordCast, blankEvents, fastForward, excerpt, MASK as MASK_TEXT } from './cast.mjs';
@@ -223,7 +223,7 @@ test('the command logged to the operator console is scrubbed like the cast', asy
   assert.deepEqual(lines, ['cmd: echo demo-host']);
 });
 
-import { outputMatches } from './cast.mjs';
+import { outputMatches, firstScreen } from './cast.mjs';
 
 test('a waitFor matches output a TUI colours or positions in pieces, raw or with the escape codes removed', () => {
   const tui = 'Hel\x1b[38;5;45mlo, \x1b[0m\x1b[1mSAP\x1b[22m!\x1b[?25h';
@@ -382,4 +382,32 @@ test('excerpt holds the last frame with an empty event', () => {
 test('excerpt throws on a missing marker or no screen clear before it', () => {
   assert.throws(() => excerpt([[0, '\x1b[2Ja']], [{ from: 'a', to: 'zz' }]), /marker "zz" never appeared/);
   assert.throws(() => excerpt([[0, 'a'], [1, 'b']], [{ from: 'b', to: 'b' }]), /no screen clear before "b"/);
+});
+
+test('firstScreen starts a recording with the shell\'s own prompt, colours included', () => {
+  const prompt = '\x1b[36myou@laptop\x1b[0m:~$ ';
+  assert.equal(firstScreen(`clear\r\n\x1b[H\x1b[2J\x1b[3J${prompt}`), prompt);
+  assert.equal(firstScreen(`clear\r\n\x1b[3J\x1b[H\x1b[2J${prompt}`), prompt);
+  assert.equal(firstScreen('something else'), '$ ');
+});
+
+test('a recording leaves with Ctrl-D, which disconnects from a sandbox, and types exit only into the shell it started', async () => {
+  // A stand-in for `sandbox connect`: Ctrl-D returns to the shell, `exit` would end the sandbox's main process.
+  const dir = mkdtempSync(join(tmpdir(), 'leave-')); const log = join(dir, 'log');
+  writeFileSync(join(dir, 'connect'), `#!/bin/bash\nwhile IFS= read -r -p 'sandbox@x$ ' l; do echo "typed $l" >> ${log}; done\necho; echo left >> ${log}\n`, { mode: 0o755 });
+  await recordCast({ cwd: dir, commands: [{ cmd: './connect', holdMs: 50 }, { cmd: 'ls', holdMs: 50 }] });
+  assert.equal(readFileSync(log, 'utf8'), 'typed ls\nleft\n');
+});
+
+test('the name of a demo Secret after the word Secrets is no value and stays readable', () => {
+  assert.equal(scrub('Secrets: demo-sap-aicore-key, demo-anthropic-placeholder', {}), 'Secrets: demo-sap-aicore-key, demo-anthropic-placeholder');
+  assert.ok(!scrub('Secret: demo-9f8a7b6c5d4e', {}).includes('9f8a7b6c'), 'a value that only starts with demo- is still masked');
+});
+
+test('the names of the demo release\'s pods and Secrets stay readable however long; a token that starts like one does not', () => {
+  const pod = 'demo-openshell-driver-kyma-bedrock-bridge-54bb466ff-fslwr';
+  assert.equal(scrub(`${pod}   1/1`, {}), `${pod}   1/1`);
+  const token = 'aB3dE5fG7h'.repeat(5);
+  for (const t of [`demo-openshell-driver-kyma-${token}`, `demo-openshell-driver-kyma-x ${token}`, `x-${pod}`]) assert.match(scrub(t, {}), /<redacted>/, t);
+  assert.ok(!scrub(`demo-openshell-driver-kyma-${token}`, {}).includes(token));
 });

@@ -1,0 +1,6 @@
+{"version":2,"width":110,"height":30,"timestamp":1797235220,"idle_time_limit":2,"title":"01-try-it/download","env":{"SHELL":"/bin/bash","TERM":"xterm-256color"}}
+[0,"o","\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ curl -fsSLO \\\r\n>   https://github.com/st-gr/openshell-driver-kyma/releases/latest/download/openshell-kyma-setup.pyz\r\n"]
+[0.668,"o","\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]
+[1.917,"o","curl -fsSLO \\\r\n>   https://github.com/st-gr/openshell-driver-kyma/releases/latest/download/openshell-kyma-setup.pyz.sha256\r\n"]
+[2.338,"o","\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]
+[3.577,"o","shasum -a 256 -c openshell-kyma-setup.pyz.sha256\r\nopenshell-kyma-setup.pyz: OK\r\n\u001b[38;2;45;212;191myou@laptop\u001b[0m:\u001b[38;2;96;165;250m~\u001b[0m$ "]

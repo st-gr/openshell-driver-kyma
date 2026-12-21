@@ -5,6 +5,7 @@ description: The setup script, a sandbox and Claude Code from download to answer
 
 <script setup>
 import { defineClientComponent } from 'vitepress';
+import VideoEntry from './.vitepress/theme/components/VideoEntry.vue';
 
 // The player touches the DOM when it loads, so it is left out of the server render, as on the home page.
 const HeroTerminal = defineClientComponent(() => import('./.vitepress/theme/components/HeroTerminal.vue'));
@@ -22,7 +23,11 @@ same take at its recorded pace.
 
 <HeroTerminal inline />
 
-A video for each stage, trying it and opening it to your team, follows here.
+<VideoEntry video="01-try-it" />
+
+<VideoEntry video="02-review" />
+
+A video on opening it to your team follows here.
 
 If sail-proxy is your model source: its
 [Clients video](https://www.youtube.com/watch?v=_F9WY9ORStQ&t=271s) shows Claude
