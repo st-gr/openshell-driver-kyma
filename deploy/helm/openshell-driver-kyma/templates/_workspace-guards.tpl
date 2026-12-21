@@ -6,21 +6,21 @@ crash-loop once the driver starts.
 
 Every rule below is one of upstream's startup refusals in
 KubernetesComputeConfig::validate_workspace_mode (openshell-driver-kubernetes
-src/config.rs, v0.1.12), so a value upstream would refuse fails `helm template`
+src/config.rs, v0.1.13), so a value upstream would refuse fails `helm template`
 instead of crash-looping the pod:
-  managed   config.rs:949   gateway id is a DNS-1123 label
-            config.rs:959   "openshell-<id>-" plus a 19-character workspace
+  managed   config.rs:1294  gateway id is a DNS-1123 label
+            config.rs:1304  "openshell-<id>-" plus a 19-character workspace
                             name fits 63 characters, so the id is at most 33
-            config.rs:970   managed SSH ingress needs a gateway namespace
+            config.rs:1315  managed SSH ingress needs a gateway namespace
                             and a gateway pod selector (checked on the
                             effective values, openshell-driver-kyma.
                             managedSshIngress: with the in-pod gateway both
                             default to its own pod)
-  operator  config.rs:985   exactly one of the namespace label or file...
-            config.rs:991   ...not both
+  operator  config.rs:1330  exactly one of the namespace label or file...
+            config.rs:1336  ...not both
 Not mirrored because no chart value can reach them: an empty gateway id
-(config.rs:946, the id defaults to the release fullname) and an empty operator
-label or file (config.rs:997-1006, an empty value is simply not passed).
+(config.rs:1291, the id defaults to the release fullname) and an empty operator
+label or file (config.rs:1342-1351, an empty value is simply not passed).
 
 Also mirrored, from upstream v0.1.9:
   OTLP exports openshell-core sandbox_env.rs SupervisorOtlpArgs: each protocol
@@ -79,6 +79,12 @@ deployment.yaml. */}}
 {{- if not (has $value (list "" "grpc" "http/protobuf")) -}}
 {{- fail (printf "driver.%s must be empty, grpc or http/protobuf, got %q." $key (toString $value)) -}}
 {{- end -}}
+{{- end -}}
+{{- /* Upstream v0.1.13's NonZeroU64; 18 digits keep the comparison inside int64. */ -}}
+{{- $reloadRaw := .Values.driver.otlpTlsReloadIntervalSeconds -}}
+{{- $reload := ternary "" (toString $reloadRaw) (kindIs "invalid" $reloadRaw) -}}
+{{- if and $reload (not (regexMatch `^[1-9][0-9]{0,17}$` $reload)) -}}
+{{- fail (printf "driver.otlpTlsReloadIntervalSeconds must be empty or a whole number of seconds from 1, got %q." $reload) -}}
 {{- end -}}
 {{- range $key := list "runtimeBootstrapGraceSeconds" "sandboxAttachRequestTimeoutSeconds" -}}
 {{- $raw := get $.Values.driver $key -}}

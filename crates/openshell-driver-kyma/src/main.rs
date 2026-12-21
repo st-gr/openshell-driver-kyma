@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use clap::Parser;
 use miette::{IntoDiagnostic, Result};
-use openshell_core::proto::compute::v1::compute_driver_app_endpoints_server::ComputeDriverAppEndpointsServer;
 use openshell_core::proto::compute::v1::compute_driver_configuration_updates_server::ComputeDriverConfigurationUpdatesServer;
 use openshell_core::proto::compute::v1::compute_driver_server::ComputeDriverServer;
 use openshell_core::VERSION;
@@ -85,6 +84,7 @@ async fn main() -> Result<()> {
             ca_file: otlp_ca_file.as_deref(),
             cert_file: otlp_cert_file.as_deref(),
             key_file: otlp_key_file.as_deref(),
+            tls_reload_interval: upstream.otlp.tls_reload_interval(),
             gateway_name: gateway_name.as_deref(),
             service_version: VERSION,
             log_level: &log_level,
@@ -116,7 +116,7 @@ async fn main() -> Result<()> {
             }
         }
     });
-    let mut config = compute_config(upstream, selector);
+    let mut config = compute_config(upstream, selector)?;
     // Upstream checks template labels against its allowlist after our enrich hook
     // has added the Istio and Kagenti labels, so those two must be allowed.
     openshell_driver_kyma::enrich::allow_enriched_labels(&mut config.allowed_pod_labels);
@@ -142,12 +142,6 @@ async fn main() -> Result<()> {
     let configuration_updates_service = ComputeDriverConfigurationUpdatesServer::new(
         KymaConfigurationUpdates::new(driver_service.clone(), Arc::clone(&hooks)),
     );
-    // Upstream v0.1.8's app-endpoints service, served unwrapped as upstream's binary
-    // serves it: ResolveSupervisorAppEndpoint only reads the sandbox's pod, and the
-    // Kyma hooks act on create and configuration updates, so none applies. Like
-    // upstream's binary, the app listener stays at its default (off), so it answers
-    // "no endpoint".
-    let app_endpoints_service = ComputeDriverAppEndpointsServer::new(driver_service.clone());
     let service = ComputeDriverServer::new(KymaComputeDriver::new(
         driver_service,
         hooks,
@@ -169,7 +163,6 @@ async fn main() -> Result<()> {
             .layer(openshell_otel::compute_driver_rpc_layer())
             .add_service(service)
             .add_service(configuration_updates_service)
-            .add_service(app_endpoints_service)
             .serve_with_incoming_shutdown(
                 openshell_core::external_driver_socket::SameUidUnixIncoming::new(listener),
                 shutdown,
@@ -183,7 +176,6 @@ async fn main() -> Result<()> {
             .layer(openshell_otel::compute_driver_rpc_layer())
             .add_service(service)
             .add_service(configuration_updates_service)
-            .add_service(app_endpoints_service)
             .serve_with_shutdown(bind_address, shutdown)
             .await
             .into_diagnostic()

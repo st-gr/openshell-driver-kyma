@@ -7,4 +7,4 @@
 # fails when upstream's differs, printing the diff and the line to put below once
 # the change is mirrored into src/main.rs and reviewed. Never update the line
 # without that review: it records that src/main.rs matches this upstream main().
-4507e766a0e0899b5535c3f921f52352478b0868c1bec6ef40f90732e3f9c119  v0.1.9
+ec7d24cc508c65f126870098b3567d0de24d5928dfaa85f4c6bde996f483f07e  v0.1.13

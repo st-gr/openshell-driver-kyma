@@ -145,7 +145,7 @@ one "::", groups of 1 to 4 hex digits, eight groups without "::", at most seven 
 {{/* Pre-flight guards for the in-pod gateway, called from deployment.yaml.
 
 - Sandboxes dial OPENSHELL_GRPC_ENDPOINT (upstream hands it to each supervisor as
-  OPENSHELL_ENDPOINT, openshell-driver-kubernetes src/sandbox_runtime.rs:245 at
+  OPENSHELL_ENDPOINT, openshell-driver-kubernetes src/sandbox_runtime.rs:375 at
   the pinned tag). Unless driver.gatewayEndpoint names another address it is this
   release's Service (openshell-driver-kyma.grpcEndpoint), whose gateway port
   exists only with gatewayService.enabled (service.yaml).
@@ -153,7 +153,7 @@ one "::", groups of 1 to 4 hex digits, eight groups without "::", at most seven 
   with Unavailable unless the gateway has [openshell.gateway.gateway_jwt]
   (openshell-server src/grpc/auth_rpc.rs handle_issue_sandbox_token; without it
   the gateway also never enables the compute-driver authenticator,
-  src/lib.rs:747-756). The chart renders that table only with
+  src/lib.rs:1170-1178 at v0.1.13). The chart renders that table only with
   gateway.sandboxJwt.enabled; upstream's chart always renders it. */}}
 {{- define "openshell-driver-kyma.gatewayGuards" -}}
 {{- if .Values.gateway.enabled -}}

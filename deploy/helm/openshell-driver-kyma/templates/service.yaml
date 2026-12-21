@@ -36,6 +36,10 @@ spec:
       port: {{ .Values.gateway.grpcPort }}
       targetPort: grpc
       protocol: TCP
+      {{- /* As upstream's openshell.serviceAppProtocol: a values file without the key keeps grpc; "" omits it. */}}
+      {{- with ternary .Values.gatewayService.appProtocol "grpc" (hasKey .Values.gatewayService "appProtocol") }}
+      appProtocol: {{ . | quote }}
+      {{- end }}
       {{- if and (eq $type "NodePort") (not (kindIs "invalid" .Values.gatewayService.nodePort)) }}
       nodePort: {{ .Values.gatewayService.nodePort }}
       {{- end }}

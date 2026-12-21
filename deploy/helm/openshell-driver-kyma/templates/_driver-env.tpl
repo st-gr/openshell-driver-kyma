@@ -52,6 +52,10 @@ scripts/check-chart-render.sh fails CI when an upstream option is missing here.
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+{{- with $d.otlpTlsReloadIntervalSeconds }}
+- name: OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS
+  value: {{ . | toString | quote }}
+{{- end }}
 {{- with $d.otlpOcsfEndpoint }}
 - name: OPENSHELL_OTLP_OCSF_ENDPOINT
   value: {{ . | quote }}
@@ -183,6 +187,18 @@ scripts/check-chart-render.sh fails CI when an upstream option is missing here.
 - name: OPENSHELL_K8S_WORKSPACE_STORAGE_CLASS
   value: {{ . | quote }}
 {{- end }}
+{{- with $d.sandboxStorageVolume }}
+- name: OPENSHELL_K8S_WORKSPACE_VOLUME
+  value: {{ . | quote }}
+{{- end }}
+{{- with $d.sandboxMaxStorageSize }}
+- name: OPENSHELL_K8S_WORKSPACE_MAX_STORAGE_SIZE
+  value: {{ . | quote }}
+{{- end }}
+{{- if $d.sandboxRequestEphemeralStorage }}
+- name: OPENSHELL_K8S_WORKSPACE_REQUEST_EPHEMERAL_STORAGE
+  value: "true"
+{{- end }}
 {{- with $d.runtimeClassName }}
 - name: OPENSHELL_K8S_DEFAULT_RUNTIME_CLASS_NAME
   value: {{ . | quote }}
@@ -223,7 +239,7 @@ Unset (nil or "") gives an empty string, so the variable is omitted and upstream
 resolves the identity itself. A set value must be a whole number in
 [1, 4294967294], upstream's range (openshell-policy MIN_SANDBOX_UID and
 MAX_SANDBOX_UID, checked by validate_sandbox_identity_config in
-openshell-driver-kubernetes src/config.rs:857); anything else fails the render
+openshell-driver-kubernetes src/config.rs:1202 at v0.1.13); anything else fails the render
 naming the key. So 0 is refused instead of silently dropped, and a fraction
 instead of truncated. Digit strings are accepted, other strings are not.
 
@@ -341,6 +357,12 @@ sandbox creation failed. */ -}}
 {{- $admission := .Values.driver.resourceAdmission.enabled -}}
 {{- if not (kindIs "bool" $admission) -}}
 {{- fail (printf "driver.resourceAdmission.enabled must be a boolean (true or false), got %s %v. It renders into the gateway's TOML and the driver's admission JSON, and a string breaks the JSON." (kindOf $admission) $admission) -}}
+{{- end -}}
+{{- if not (has (toString .Values.driver.sandboxStorageVolume) (list "" "persistent_volume_claim" "empty_dir")) -}}
+{{- fail (printf "driver.sandboxStorageVolume must be empty, persistent_volume_claim or empty_dir, got %q: upstream's driver refuses any other value at startup." (toString .Values.driver.sandboxStorageVolume)) -}}
+{{- end -}}
+{{- if not (kindIs "bool" .Values.driver.sandboxRequestEphemeralStorage) -}}
+{{- fail (printf "driver.sandboxRequestEphemeralStorage must be a boolean (true or false), got %s %v: upstream's driver reads only the exact string true, so anything else would silently mean false." (kindOf .Values.driver.sandboxRequestEphemeralStorage) .Values.driver.sandboxRequestEphemeralStorage) -}}
 {{- end -}}
 {{- $labels := .Values.driver.resourceAdmission.requiredLabels -}}
 {{- if not (or (kindIs "invalid" $labels) (kindIs "map" $labels)) -}}

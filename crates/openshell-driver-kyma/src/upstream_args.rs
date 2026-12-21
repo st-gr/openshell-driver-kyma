@@ -240,14 +240,17 @@ pub fn parse_managed_ssh_gateway_pod_selector(
 /// `args` is consumed exactly as upstream's `main()` consumes it, so the
 /// literal below stays byte-comparable with upstream's; `supervisor_otlp` is
 /// built the same way upstream's `main()` builds it just before the literal.
+/// It fails, as upstream's `main()` does, when an option the literal parses
+/// (OPENSHELL_K8S_WORKSPACE_VOLUME) holds a value upstream does not accept.
 // Not rustfmt'd: this literal sits one indent level shallower than upstream's,
 // so rustfmt would wrap some lines differently, and the check compares lines.
 #[rustfmt::skip]
 pub fn compute_config(
     args: UpstreamArgs,
     managed_ssh_gateway_pod_selector: BTreeMap<String, String>,
-) -> KubernetesComputeConfig {
+) -> miette::Result<KubernetesComputeConfig> {
     let supervisor_otlp = args.otlp.supervisor_otlp();
+    Ok(
     KubernetesComputeConfig {
         warm_pool: openshell_driver_kubernetes::config::WarmPoolSettings::default(),
         supervisor_topology: None,
@@ -305,6 +308,21 @@ pub fn compute_config(
         .unwrap_or_else(|_| {
             openshell_driver_kubernetes::DEFAULT_WORKSPACE_STORAGE_SIZE.to_string()
         }),
+        workspace_volume: std::env::var("OPENSHELL_K8S_WORKSPACE_VOLUME")
+            .ok()
+            .as_deref()
+            .map(str::parse)
+            .transpose()
+            .map_err(|err: String| {
+                miette::miette!("invalid OPENSHELL_K8S_WORKSPACE_VOLUME: {err}")
+            })?
+            .unwrap_or_default(),
+        workspace_max_storage_size: std::env::var("OPENSHELL_K8S_WORKSPACE_MAX_STORAGE_SIZE")
+            .unwrap_or_default(),
+        workspace_request_ephemeral_storage: std::env::var(
+            "OPENSHELL_K8S_WORKSPACE_REQUEST_EPHEMERAL_STORAGE",
+        )
+        .is_ok_and(|value| value == "true"),
         workspace_storage_class: std::env::var("OPENSHELL_K8S_WORKSPACE_STORAGE_CLASS")
             .unwrap_or_default(),
         default_runtime_class_name: std::env::var("OPENSHELL_K8S_DEFAULT_RUNTIME_CLASS_NAME")
@@ -322,6 +340,7 @@ pub fn compute_config(
         sandbox_uid: args.sandbox_uid,
         sandbox_gid: args.sandbox_gid,
     }
+    )
 }
 
 #[cfg(test)]
@@ -374,7 +393,7 @@ mod tests {
     fn supervisor_runtime_class_is_env_only_and_empty_by_default() {
         // Upstream v0.1.8 reads it from the environment only (no CLI option);
         // unset means "omit the field".
-        let config = compute_config(parse(&[]), BTreeMap::new());
+        let config = compute_config(parse(&[]), BTreeMap::new()).unwrap();
         if std::env::var("OPENSHELL_K8S_SUPERVISOR_RUNTIME_CLASS_NAME").is_err() {
             assert!(config.supervisor_runtime_class_name.is_empty());
         }
@@ -394,7 +413,7 @@ mod tests {
             "--otlp-endpoint",
             "http://collector.example:4317",
         ]);
-        let config = compute_config(args, BTreeMap::new());
+        let config = compute_config(args, BTreeMap::new()).unwrap();
         assert_eq!(config.namespace, "sandboxes");
         assert_eq!(
             config.supervisor_image,
@@ -429,7 +448,7 @@ mod tests {
             "--allowed-pod-labels",
             "example.com/cost-center",
         ]);
-        let config = compute_config(args, BTreeMap::new());
+        let config = compute_config(args, BTreeMap::new()).unwrap();
         let ocsf = config.supervisor_otlp.ocsf.as_ref().expect("ocsf set");
         assert_eq!(ocsf.endpoint, "http://ocsf.example:4318");
         assert_eq!(ocsf.protocol, OtlpProtocol::HttpProtobuf);
@@ -449,12 +468,13 @@ mod tests {
     // (deprecated, ignored) and the client certificate needs its key.
     #[test]
     fn otlp_exports_are_off_by_default_and_the_deprecated_schema_version_still_parses() {
-        let config = compute_config(parse(&[]), BTreeMap::new());
+        let config = compute_config(parse(&[]), BTreeMap::new()).unwrap();
         assert!(config.supervisor_otlp.is_empty());
         assert!(config.allowed_pod_annotations.is_empty());
         assert!(config.allowed_pod_labels.is_empty());
         let args = parse(&["--otlp-ocsf-schema-version", "1.3"]);
         assert!(compute_config(args, BTreeMap::new())
+            .unwrap()
             .supervisor_otlp
             .is_empty());
         let probe =

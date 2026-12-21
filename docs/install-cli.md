@@ -15,8 +15,8 @@ CLI.
 
 The CLI's gRPC contract evolves with the gateway. Pin the CLI to the
 same upstream release as the gateway image you deployed. The chart deploys
-upstream `v0.1.12` (`upstream.version` in `values.yaml`), so install the
-`v0.1.12` CLI; if you moved the chart to another upstream release, install
+upstream `v0.1.13` (`upstream.version` in `values.yaml`), so install the
+`v0.1.13` CLI; if you moved the chart to another upstream release, install
 that exact tag.
 
 ## Linux x86_64 — direct musl tarball (recommended for CI)
@@ -24,7 +24,7 @@ that exact tag.
 No glibc requirement; no Python. Single binary.
 
 ```bash
-VERSION=v0.1.12
+VERSION=v0.1.13
 curl -fsSL "https://github.com/ai-openshell/openshell/releases/download/${VERSION}/openshell-x86_64-unknown-linux-musl.tar.gz" \
   | tar -xz -C /usr/local/bin
 openshell --version
@@ -35,7 +35,7 @@ For Linux aarch64, use `openshell-aarch64-unknown-linux-musl.tar.gz`.
 ## macOS — Apple Silicon tarball
 
 ```bash
-VERSION=v0.1.12
+VERSION=v0.1.13
 curl -fsSL "https://github.com/ai-openshell/openshell/releases/download/${VERSION}/openshell-aarch64-apple-darwin.tar.gz" \
   | tar -xz -C /usr/local/bin
 openshell --version

@@ -274,7 +274,7 @@ driver.gatewayEndpoint wins; with the gateway sidecar enabled it defaults to
 this release's Service, https:// when the gateway serves TLS
 (gateway.tls.enabled) and http:// otherwise, as upstream's openshell.grpcEndpoint
 takes the scheme from its disableTls (deploy/helm/openshell/templates/
-_helpers.tpl:256-262 at the pinned tag). Empty lets upstream decide.
+_helpers.tpl:627-634 at the pinned tag). Empty lets upstream decide.
 */}}
 {{- define "openshell-driver-kyma.grpcEndpoint" -}}
 {{- if .Values.driver.gatewayEndpoint -}}

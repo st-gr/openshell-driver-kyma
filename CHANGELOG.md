@@ -6,6 +6,42 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Upstream OpenShell v0.1.12 → v0.1.13**: crates, chart `upstream.version`, and the
+  gateway, supervisor and sandbox-runtime digests. Synced by hand: the weekly sync's
+  Claude step was refused before its first turn.
+  - The driver no longer serves an app-endpoints service: since v0.1.13 the
+    supervisor registers its application endpoints with the gateway itself, and
+    upstream's own driver binary dropped the service as well.
+  - **Install the v0.1.13 CLI** with this release; the install docs and tutorials
+    name it.
+- **Gateway grace period 60 s** (`gateway.terminationGracePeriodSeconds`, was 30), as
+  upstream's since v0.1.13: shutdown covers supervisor session cleanup and draining
+  queued OCSF records.
+- **Workspace size limit.** Upstream's driver now caps the workspace one sandbox may
+  ask for: 10Gi unless set, raised to `driver.sandboxStorageSize` when that is larger.
+  On a gateway with `driver.allowDriverConfig`, a sandbox asking for more is refused;
+  set `driver.sandboxMaxStorageSize` to allow it.
+
+### Added
+
+- **`emptyDir` workspaces** (upstream v0.1.13): `driver.sandboxStorageVolume: empty_dir`
+  backs `/sandbox` with an emptyDir capped at `driver.sandboxStorageSize`, for clusters
+  without dynamic provisioning. It is reset whenever the sandbox's pod is replaced,
+  stop and start included. With it come `driver.sandboxMaxStorageSize` and
+  `driver.sandboxRequestEphemeralStorage` (reserve the size as ephemeral-storage).
+- **`driver.otlpTlsReloadIntervalSeconds`** (upstream v0.1.13): the driver reads its
+  OTLP collector's TLS files again at that interval, so a renewed certificate is used
+  without a restart. Empty reads them once, as before.
+- **`gatewayService.appProtocol`** (upstream v0.1.13's `service.appProtocol`): `grpc`
+  on the gateway's gRPC port, as upstream; `""` omits it. Istio already read the same
+  protocol from the port name, so nothing changes there.
+
+### Documentation
+
+- Line references into upstream's source in the chart's comments point at v0.1.13
+  again; several had drifted in earlier releases.
 ## [0.17.0] — 2026-12-13
 
 ### Changed

@@ -970,7 +970,7 @@ def effective_rules(documents, where):
 
 SANDBOX_VERBS = ["create", "delete", "get", "list", "patch", "update", "watch"]
 # Blocks of (apiGroup, resource, verbs[, resourceNames]) rows. Upstream's come from
-# the v0.1.12 templates of deploy/helm/openshell (role.yaml for shared mode, whose
+# the v0.1.13 templates of deploy/helm/openshell (role.yaml for shared mode, whose
 # Role holds the namespaced rights; clusterrole.yaml for the cluster-wide rights of
 # every mode and the namespaced rights of the other modes); the line numbers refer to those.
 # The rules are unchanged since v0.1.4: v0.1.9 (unchanged from v0.1.7 and v0.1.8) only adds ConfigMap get/create for

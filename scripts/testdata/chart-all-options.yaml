@@ -36,6 +36,7 @@ driver:
   otlpCaFile: /etc/otlp-tls/ca.crt
   otlpCertFile: /etc/otlp-tls/tls.crt
   otlpKeyFile: /etc/otlp-tls/tls.key
+  otlpTlsReloadIntervalSeconds: 300
   otlpOcsfEndpoint: http://ocsf-collector.example:4317
   otlpOcsfProtocol: grpc
   otlpOcsfSchemaVersion: "1.3"
@@ -80,6 +81,9 @@ driver:
   sandboxGid: 1000740001
   sandboxStorageSize: 5Gi
   sandboxStorageClass: example-class
+  sandboxStorageVolume: empty_dir
+  sandboxMaxStorageSize: 20Gi
+  sandboxRequestEphemeralStorage: true
   disableClaudeTelemetry: true
   workspacePsaLevel: baseline
   healthPort: 9191

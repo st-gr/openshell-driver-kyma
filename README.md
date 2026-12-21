@@ -7,7 +7,7 @@
 
 A compute driver that runs [OpenShell](https://github.com/ai-openshell/openshell)
 agent sandboxes on **SAP BTP Kyma** clusters. The driver runs upstream
-OpenShell's Kubernetes driver (`openshell-driver-kubernetes`, release v0.1.12)
+OpenShell's Kubernetes driver (`openshell-driver-kubernetes`, release v0.1.13)
 unchanged, so every `ComputeDriver` RPC, the sandbox lifecycle and the
 isolation are upstream's. It adds only request enrichment (the Istio opt-out
 and Kagenti labels, plus configured sandbox environment) and Pod Security
@@ -40,7 +40,7 @@ The documentation site is at **[st-gr.github.io/openshell-driver-kyma](https://s
 
 The pages are the Markdown files in [`docs/`](docs/), readable here on GitHub too.
 
-**Version 0.17.0** (upstream OpenShell v0.1.12). Upgrade notes for every
+**Version 0.18.0** (upstream OpenShell v0.1.13). Upgrade notes for every
 release are in the [CHANGELOG](CHANGELOG.md).
 
 ## Development
