@@ -3,7 +3,7 @@
     "id": "01-try-it",
     "title": "Try it in 15 minutes",
     "subtitle": "OpenShell on your Kyma cluster, with Claude Code in a sandbox",
-    "youtubeId": null,
+    "youtubeId": "HY0RMi7xy_k",
     "duration": 246,
     "chapters": [
       { "t": 0, "title": "Introduction" },
@@ -21,7 +21,7 @@
     "id": "02-review",
     "title": "Review before you deploy",
     "subtitle": "Read every file first, then install exactly that",
-    "youtubeId": null,
+    "youtubeId": "xroWDdf7UjY",
     "duration": 141,
     "chapters": [
       { "t": 0, "title": "Introduction" },
@@ -35,8 +35,8 @@
     "id": "teaser",
     "title": "Teaser",
     "subtitle": "OpenShell on Kyma in under a minute",
-    "youtubeId": null,
-    "duration": 0,
+    "youtubeId": "_Pibkx2U7jo",
+    "duration": 41,
     "chapters": []
   }
 ]

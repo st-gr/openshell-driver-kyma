@@ -27,7 +27,7 @@ same take at its recorded pace.
 
 <VideoEntry video="02-review" />
 
-A video for each stage, trying it and opening it to your team, follows here.
+A video on opening it to your team follows here.
 
 If sail-proxy is your model source: its
 [Clients video](https://www.youtube.com/watch?v=_F9WY9ORStQ&t=271s) shows Claude

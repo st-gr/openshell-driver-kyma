@@ -28,7 +28,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Videos on the docs site**: the Videos page shows each video with its chapters once it is
   on YouTube, and loads nothing from YouTube before the visitor presses play. The scripts,
-  recordings and the toolkit that builds the videos are in `screencast/`.
+  recordings and the toolkit that builds the videos are in `screencast/`. On YouTube, unlisted:
+  "Try it in 15 minutes", "Review before you deploy", and a 41 s teaser that
+  `st-gr.github.io/openshell-driver-kyma/teaser` leads to.
 - **`emptyDir` workspaces** (upstream v0.1.13): `driver.sandboxStorageVolume: empty_dir`
   backs `/sandbox` with an emptyDir capped at `driver.sandboxStorageSize`, for clusters
   without dynamic provisioning. It is reset whenever the sandbox's pod is replaced,
