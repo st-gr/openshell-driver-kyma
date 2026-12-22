@@ -6,6 +6,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-21
+
 ### Changed
 
 - **Upstream OpenShell v0.1.12 → v0.1.13**: crates, chart `upstream.version`, and the
