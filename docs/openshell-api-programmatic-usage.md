@@ -5,10 +5,10 @@ description: Use the OpenShell gateway API from your own code, with a verified P
 
 # Programmatic OpenShell API usage
 
-> **Written for upstream OpenShell v0.1.14 / chart 0.18.0.** The Python sample
+> **Written for upstream OpenShell v0.1.14 / chart 0.19.0.** The Python sample
 > below is verified: its requests are built from stubs generated from the
-> v0.1.8 protos (every message it uses is unchanged in v0.1.9 through v0.1.14,
-> which only added fields and RPCs), and it ran live on
+> v0.1.8 protos (v0.1.9 through v0.1.14 only added fields and RPCs, so every
+> message it uses still reads the same on the wire), and it ran live on
 > 2026-11-15 against a 0.14.0 release through `gatewayIngress` with an OIDC bearer
 > token, and on 2026-11-14 against a scratch 0.13.0 release with a client
 > certificate over a port-forward.
@@ -91,7 +91,8 @@ The gateway runs next to the driver in the chart's pod. It is reachable over
 the network only with `gateway.enabled=true` and `gatewayService.enabled=true`.
 Both default to `false`; [`values.example.yaml`](https://github.com/st-gr/openshell-driver-kyma/blob/main/deploy/helm/openshell-driver-kyma/values.example.yaml)
 sets them. The Service is named after the release:
-`<release>-openshell-driver-kyma`, gRPC on port `8080` (`gateway.grpcPort`).
+`<release>-openshell-driver-kyma`, gRPC on port `8080` (`gateway.grpcPort`, or
+`gatewayService.servicePort` when that is set).
 
 | From | Endpoint |
 |---|---|
@@ -388,7 +389,7 @@ Points worth knowing about the request shapes:
 
 These snippets use the sample's `pb`, `dm`, `ws()`, stub and metadata, and the
 file snippets also `import io, tarfile`. They are checked against the v0.1.9
-stubs like the sample (the messages they use are unchanged through v0.1.14).
+stubs like the sample (the messages they use only gained fields through v0.1.14).
 
 ### Credentials: providers
 
@@ -502,7 +503,7 @@ A shorter Node version of the same flow with plain
 same four proto files at runtime with `@grpc/proto-loader`. `keepCase: true`
 keeps the proto field names (`workspace_scope`, `follow_status`, ...), so they
 match the Python sample. This sample has not been run; the field names are
-those of the v0.1.9 protos (unchanged through v0.1.14).
+those of the v0.1.9 protos (none renamed or removed through v0.1.14).
 
 ```typescript
 import * as grpc from "@grpc/grpc-js";

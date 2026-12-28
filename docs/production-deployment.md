@@ -642,7 +642,7 @@ sandboxes never send telemetry.
 
 - **One gateway replica, replaced with `Recreate`.** The gateway keeps its state
   in SQLite on a ReadWriteOnce volume, which two pods cannot share, so
-  upstream's replica count, autoscaler and rolling-update settings (v0.1.14's
+  upstream's replica count, autoscaler and rolling-update settings (v0.1.13's
   `workload.rollout`) have no value in this chart.
 - **Operator mode** (`driver.workspaceMode=operator`): the namespace owner must
   grant the driver a Role in each operator namespace: `create` and `delete` on
@@ -659,9 +659,20 @@ sandboxes never send telemetry.
 - **No supervisor app listener** (upstream v0.1.7's
   `sandbox_runtime.app_listener`). It belongs to the in-gateway driver and the
   shared-supervisor pods, which this chart does not render; upstream's
-  standalone driver leaves it off, and so does this one. Since upstream v0.1.14
+  standalone driver leaves it off, and so does this one. Since upstream v0.1.13
   the supervisor registers its application endpoints with the gateway itself, and
   compute drivers, this one included, no longer serve an app-endpoints service.
+  Upstream v0.1.14's Envoy discovery proxy (its chart's `proxy.*`) routes
+  application traffic to that listener, so this chart has no proxy either.
+- **No sandbox node selector, no trusted sidecar** (upstream v0.1.14's
+  `sandbox_node_selector` and experimental `trusted_sidecar`). Both are settings
+  of the driver built into the gateway (`openshell.drivers.kubernetes` in its
+  TOML); upstream's standalone driver takes neither, and so does this one.
+- **No Gateway API routes.** Upstream's chart publishes the gateway with a
+  GRPCRoute, or since v0.1.14 a TLSRoute that passes TLS through to the gateway.
+  This chart publishes it through Istio (`gatewayIngress`), which ends the
+  client's TLS at the ingress gateway; see "mTLS operators" below for what that
+  means for client certificates.
 - **No Istio sidecars in sandbox workloads.** Upstream refuses a workload pod
   that receives a projected ServiceAccount token, which a sidecar brings, so
   sandbox workloads always carry `sidecar.istio.io/inject: "false"`

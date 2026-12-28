@@ -20,7 +20,7 @@ spec:
         - destination:
             host: {{ include "openshell-driver-kyma.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
             port:
-              number: {{ .Values.gateway.grpcPort }}
+              number: {{ include "openshell-driver-kyma.servicePort" . }}
       # No timeout field: Istio's default is no timeout, which the streaming RPCs
       # (WatchSandboxes, Exec, RelayStream) need; its validation rejects an explicit 0s.
 {{- end }}

@@ -139,7 +139,7 @@ driver:
   # StorageClassName for the workspace PVC. Empty = cluster default. Set it
   # on a cluster with no default StorageClass, or the PVC stays Pending.
   sandboxStorageClass: ""
-  # What backs `/sandbox` (upstream v0.1.14, OPENSHELL_K8S_WORKSPACE_VOLUME):
+  # What backs `/sandbox` (upstream v0.1.13, OPENSHELL_K8S_WORKSPACE_VOLUME):
   # "" or persistent_volume_claim = a PVC per sandbox (upstream's default);
   # empty_dir = an emptyDir capped at sandboxStorageSize, for clusters without
   # dynamic provisioning. An emptyDir is reset whenever the sandbox's pod is
@@ -275,7 +275,7 @@ driver:
   otlpCertFile: ""
   otlpKeyFile: ""
   # How often the driver reads those files again, in seconds
-  # (OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS, upstream v0.1.14), so a renewed
+  # (OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS, upstream v0.1.13), so a renewed
   # certificate is picked up without a restart. Empty reads them once.
   otlpTlsReloadIntervalSeconds: ""
   # Collectors the driver hands to the sandbox supervisors: their OCSF events
@@ -490,7 +490,7 @@ podLabels: {}
 gateway:
   enabled: false
   # Grace period of the whole pod (gateway and driver) on shutdown. 60 s as
-  # upstream's since v0.1.14: it covers supervisor session cleanup and draining
+  # upstream's since v0.1.13: it covers supervisor session cleanup and draining
   # queued OCSF records.
   terminationGracePeriodSeconds: 60
   # Gateway container probes (upstream's timings). Each map is merged over the
@@ -952,15 +952,33 @@ gatewayConfig: {}
 # moved: on a LoadBalancer or NodePort Service they are public too, along with gRPC.
 # Requires enabled: true.
 # nodePort pins the gRPC port's node port (type NodePort only); null lets Kubernetes pick.
-# appProtocol of the gRPC port (upstream v0.1.14's service.appProtocol): grpc, as
+# appProtocol of the gRPC port (upstream v0.1.13's service.appProtocol): grpc, as
 # before; "" omits it. Istio reads it as it reads the port name `grpc`, so the
 # default changes nothing there; a Gateway API implementation picks the backend
 # protocol from it.
+# servicePort (upstream v0.1.14's service.servicePort): the port this Service
+# exposes for gRPC. null exposes gateway.grpcPort, the gateway's listener, which
+# the Service always targets by name. The endpoint sandboxes dial, the ingress
+# route and the provider hook follow it. Set it before creating sandboxes:
+# existing sandboxes keep the endpoint they were created with, so changing it
+# means recreating them. Must differ from the Service's other ports
+# (gateway.healthPort, gateway.metricsPort, and on a ClusterIP Service
+# driver.healthPort, plus 80 with gatewayIngress.serviceHosts).
+# annotations (upstream v0.1.14's service.annotations): on this Service only,
+# for example a cloud load balancer's settings; never on <fullname>-internal.
+# loadBalancerClass and loadBalancerSourceRanges (upstream v0.1.14) require
+# type: LoadBalancer. The class cannot be changed while the Service stays a
+# LoadBalancer, an unset class included. The source ranges are enforced by the
+# load balancer's controller, if it supports them, and do not restrict node ports.
 gatewayService:
   enabled: false
   type: ClusterIP
   nodePort: null
   appProtocol: grpc
+  servicePort: null
+  annotations: {}
+  loadBalancerClass: ""
+  loadBalancerSourceRanges: []
 
 # Remote access: publish the gateway through the cluster's Istio ingress gateway
 # (the Kyma gateway), so the openshell CLI and sandbox service URLs work without a

@@ -13,6 +13,41 @@
 {{- fail (printf "gatewayService.type=%s requires gatewayService.enabled=true" $type) -}}
 {{- end -}}
 {{- $split := ne $type "ClusterIP" -}}
+{{- /* The Service's own gRPC port, annotations and load balancer options, as upstream
+v0.1.14's service.servicePort, annotations, loadBalancerClass and
+loadBalancerSourceRanges (deploy/helm/openshell/templates/_helpers.tpl:1000-1014 there).
+This Service carries more ports than upstream's, so the port is held apart from each. */ -}}
+{{- $svc := .Values.gatewayService -}}
+{{- if not (kindIs "invalid" $svc.servicePort) -}}
+{{- $exposed := toString $svc.servicePort -}}
+{{- if or (not (regexMatch `^[0-9]+$` $exposed)) (lt (int $exposed) 1) (gt (int $exposed) 65535) -}}
+{{- fail (printf "gatewayService.servicePort must be an integer between 1 and 65535, or null to expose gateway.grpcPort, got %q." $exposed) -}}
+{{- end -}}
+{{- $taken := dict "gateway.healthPort" .Values.gateway.healthPort -}}
+{{- if include "openshell-driver-kyma.metricsEnabled" . -}}
+{{- $_ := set $taken "gateway.metricsPort" .Values.gateway.metricsPort -}}
+{{- end -}}
+{{- if not $split -}}
+{{- $_ := set $taken "driver.healthPort" .Values.driver.healthPort -}}
+{{- end -}}
+{{- range $name, $port := $taken -}}
+{{- if eq (int $exposed) (int $port) -}}
+{{- fail (printf "gatewayService.servicePort must differ from %s (%v): the gateway Service exposes both." $name $port) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not (kindIs "map" ($svc.annotations | default dict)) -}}
+{{- fail (printf "gatewayService.annotations must be a map of annotation names to values, got %s." (kindOf $svc.annotations)) -}}
+{{- end -}}
+{{- if not (kindIs "slice" ($svc.loadBalancerSourceRanges | default list)) -}}
+{{- fail (printf "gatewayService.loadBalancerSourceRanges must be a list of CIDR ranges, got %s." (kindOf $svc.loadBalancerSourceRanges)) -}}
+{{- end -}}
+{{- if and $svc.loadBalancerSourceRanges (ne $type "LoadBalancer") -}}
+{{- fail "gatewayService.loadBalancerSourceRanges requires gatewayService.type=LoadBalancer" -}}
+{{- end -}}
+{{- if and $svc.loadBalancerClass (ne $type "LoadBalancer") -}}
+{{- fail "gatewayService.loadBalancerClass requires gatewayService.type=LoadBalancer" -}}
+{{- end -}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -20,8 +55,19 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "openshell-driver-kyma.labels" . | nindent 4 }}
+  {{- with $svc.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   type: {{ $type }}
+  {{- with $svc.loadBalancerClass }}
+  loadBalancerClass: {{ . | quote }}
+  {{- end }}
+  {{- with $svc.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     {{- include "openshell-driver-kyma.selectorLabels" . | nindent 4 }}
   ports:
@@ -33,7 +79,7 @@ spec:
     {{- end }}
     {{- if .Values.gatewayService.enabled }}
     - name: grpc
-      port: {{ .Values.gateway.grpcPort }}
+      port: {{ include "openshell-driver-kyma.servicePort" . }}
       targetPort: grpc
       protocol: TCP
       {{- /* As upstream's openshell.serviceAppProtocol: a values file without the key keeps grpc; "" omits it. */}}

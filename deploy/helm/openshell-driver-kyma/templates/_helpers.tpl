@@ -282,7 +282,21 @@ _helpers.tpl:627-634 at the pinned tag). Empty lets upstream decide.
 {{- else if .Values.gateway.enabled -}}
 {{- include "openshell-driver-kyma.gatewayTlsGuards" . -}}
 {{- $scheme := ternary "https" "http" (default false .Values.gateway.tls.enabled) -}}
-{{- printf "%s://%s.%s.svc.cluster.local:%v" $scheme (include "openshell-driver-kyma.fullname" .) .Release.Namespace .Values.gateway.grpcPort -}}
+{{- printf "%s://%s.%s.svc.cluster.local:%s" $scheme (include "openshell-driver-kyma.fullname" .) .Release.Namespace (include "openshell-driver-kyma.servicePort" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The port the gateway Service exposes for gRPC, as upstream v0.1.14's
+openshell.servicePort: gatewayService.servicePort, or the gateway's listener
+(gateway.grpcPort) when that is null. The Service always targets the listener
+through the named grpc port.
+*/}}
+{{- define "openshell-driver-kyma.servicePort" -}}
+{{- if kindIs "invalid" .Values.gatewayService.servicePort -}}
+{{- .Values.gateway.grpcPort -}}
+{{- else -}}
+{{- .Values.gatewayService.servicePort -}}
 {{- end -}}
 {{- end -}}
 
