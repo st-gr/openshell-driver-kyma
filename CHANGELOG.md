@@ -6,6 +6,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-28
+
+### Changed
+
+- **Upstream OpenShell v0.1.13 → v0.1.14**: crates, chart `upstream.version`, and the
+  gateway, supervisor and sandbox-runtime digests.
+  - New opt-in `driver.allowDriverConfigImagePullSecrets` (upstream's
+    `allow_driver_config_image_pull_secrets`, `OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS`),
+    default false. It needs `allowDriverConfig`, `resourceAdmission.enabled` and a
+    `${workspace}` required label (the chart refuses to render otherwise, as the driver
+    refuses to start) and adds Secret `get` to the shared-mode Role. Nothing changes
+    unless it is set, so this does not break existing installs. Upstream's clusterrole is
+    unchanged, so managed/operator modes get no extra rights from it.
+  - Upstream's `KubernetesComputeConfig` gained `trusted_sidecar` (None here),
+    `sandbox_node_selector` (empty here) and the image-pull flag; mirrored in
+    `upstream_args.rs`. Warm-pool `enabled`/`revision` were removed upstream; we use the
+    default settings, so no change. upstream `main.rs` outside the option surface did not change.
+  - Upstream's chart also added an optional Envoy proxy, Gateway API TLSRoute, and
+    Service `servicePort`/annotations/loadBalancer options; this chart has no
+    counterpart for those, so they are not mirrored.
+
 ## [0.18.0] — 2026-12-21
 
 ### Changed

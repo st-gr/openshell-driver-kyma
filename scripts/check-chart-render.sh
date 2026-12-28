@@ -156,6 +156,9 @@ try good-3d-ocsf-version-alone '' t --set driver.otlpOcsfSchemaVersion=1.3
 try good-3d-otlp-protocols '' t --set driver.otlpEndpoint=http://c.example:4318 --set driver.otlpProtocol=http/protobuf \
 	--set driver.otlpOcsfEndpoint=http://c.example:4317 --set driver.otlpOcsfProtocol=grpc \
 	--set driver.otlpAgentEndpoint=http://c.example:4318 --set driver.otlpAgentProtocol=http/protobuf
+try bad-3d-pullsecrets-no-driver-config 'allowDriverConfigImagePullSecrets requires driver.allowDriverConfig=true' t --set driver.allowDriverConfigImagePullSecrets=true
+try bad-3d-pullsecrets-no-admission 'allowDriverConfigImagePullSecrets requires driver.resourceAdmission.enabled=true' t --set driver.allowDriverConfig=true --set driver.allowDriverConfigImagePullSecrets=true --set driver.resourceAdmission.enabled=false
+try bad-3d-pullsecrets-no-workspace-label 'allowDriverConfigImagePullSecrets requires a driver.resourceAdmission.requiredLabels value' t --set driver.allowDriverConfig=true --set driver.allowDriverConfigImagePullSecrets=true --set driver.resourceAdmission.requiredLabels.a=b
 try bad-3d-otlp-protocol 'driver.otlpProtocol must be empty, grpc or http/protobuf, got "http"' t --set driver.otlpProtocol=http
 try bad-3d-otlp-ocsf-protocol 'driver.otlpOcsfProtocol must be empty, grpc or http/protobuf' t --set driver.otlpOcsfProtocol=HTTP
 try bad-3d-otlp-agent-protocol 'driver.otlpAgentProtocol must be empty, grpc or http/protobuf' t --set driver.otlpAgentProtocol=json
@@ -547,6 +550,10 @@ render_as t --set gateway.tls.enabled=true --set driver.workspaceMode=operator \
 # NetworkPolicies off; an external gateway (the chart's default gateway.enabled=false,
 # which render_as overrides); and the bedrock bridge, which has a NetworkPolicy of its own.
 render_as t --set networkPolicy.enabled=false >"$WORK/rbac-shared-no-netpol.yaml"
+# v0.1.14: the caller image-pull Secret opt-in adds Secret get to the shared-mode Role
+# (role.yaml's allowImagePullSecrets rule) and passes the driver flag.
+render_as t --set driver.allowDriverConfig=true --set driver.allowDriverConfigImagePullSecrets=true \
+	>"$WORK/rbac-shared-pullsecrets.yaml"
 # OTLP trace export: the driver pod may reach the collector's port; 80 and 443 are the
 # schemes' defaults, and an endpoint without a scheme, which upstream cannot export to,
 # opens nothing. (The all-options render names port 4317.)
@@ -970,9 +977,11 @@ def effective_rules(documents, where):
 
 SANDBOX_VERBS = ["create", "delete", "get", "list", "patch", "update", "watch"]
 # Blocks of (apiGroup, resource, verbs[, resourceNames]) rows. Upstream's come from
-# the v0.1.13 templates of deploy/helm/openshell (role.yaml for shared mode, whose
+# the v0.1.14 templates of deploy/helm/openshell (role.yaml for shared mode, whose
 # Role holds the namespaced rights; clusterrole.yaml for the cluster-wide rights of
 # every mode and the namespaced rights of the other modes); the line numbers refer to those.
+# v0.1.14 adds Secret get (role.yaml:70-80, shared mode only; clusterrole.yaml is unchanged) behind
+# allowDriverConfig and allowDriverConfigImagePullSecrets.
 # The rules are unchanged since v0.1.4: v0.1.9 (unchanged from v0.1.7 and v0.1.8) only adds ConfigMap get/create for
 # supervisor.network.additionalCaConfigMapName, which this chart refuses.
 PVC_GET = [("", "persistentvolumeclaims", ["get"])]           # role.yaml:18-23, clusterrole.yaml:28-32; with allowDriverConfig
@@ -999,6 +1008,8 @@ SSH_INGRESS_POLICY = [("networking.k8s.io", "networkpolicies", ["patch"], ("open
 # The Kyma layer (src/namespaces.rs): a merge patch that labels a managed namespace.
 KYMA_PSA_LABEL = [("", "namespaces", ["patch"])]
 
+PULL_SECRET_GET = [("", "secrets", ["get"])]   # role.yaml:70-80 (v0.1.14), shared mode with the opt-in
+
 def secret_sources(*names):
     """upstream's workspace-secret-source-role.yaml: get on exactly these Secrets."""
     return [("", "secrets", ["get"], names)]
@@ -1019,6 +1030,7 @@ EXPECTED = {
     "render-shared-true": (SHARED + [PVC_GET], SHARED_CLUSTER),                            # allowDriverConfig adds PVC get
     "render-shared-false": (SHARED, SHARED_CLUSTER),
     "rbac-shared-no-netpol": (SHARED, SHARED_CLUSTER),
+    "rbac-shared-pullsecrets": (SHARED + [PVC_GET, PULL_SECRET_GET], SHARED_CLUSTER),
     "rbac-shared-no-gateway": (SHARED, SHARED_CLUSTER),                                    # an external gateway changes no RBAC
     "rbac-extra-egress": (SHARED, SHARED_CLUSTER),                                         # a NetworkPolicy rule changes no RBAC
     "rbac-shared-secrets": (SHARED, SHARED_CLUSTER),                                       # shared mode stages no Secret

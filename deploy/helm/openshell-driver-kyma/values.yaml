@@ -97,12 +97,12 @@ driver:
   # starting with `sha256:` and the helper emits `<repo>@sha256:<digest>`
   # automatically.
   #
-  # This digest is supervisor v0.1.13, version-matched to gateway.image
+  # This digest is supervisor v0.1.14, version-matched to gateway.image
   # below. Upstream publishes its images on quay.io/ai-openshell since v0.1.10
   # (ghcr.io/nvidia/openshell before). It tracked `:latest` until chart 0.3.0 —
   # that tag moved twice in one week, so sandboxes were silently picking up new
   # privileged binaries. Re-pin both together when bumping upstream.
-  supervisorImage: quay.io/ai-openshell/supervisor@sha256:ada21677d2a9c8eb5b7ae10bc626f354cd83e1c96cef7d314c407b4975353433
+  supervisorImage: quay.io/ai-openshell/supervisor@sha256:bb353738f0204e8ca591e5835f572d639ac842e12b3ef89fe192e882c824490c
   # The gateway endpoint sandboxes dial (OPENSHELL_GRPC_ENDPOINT). Empty
   # defaults to this release's Service when gateway.enabled is true, https://
   # when gateway.tls.enabled and http:// otherwise, as upstream's chart derives
@@ -139,7 +139,7 @@ driver:
   # StorageClassName for the workspace PVC. Empty = cluster default. Set it
   # on a cluster with no default StorageClass, or the PVC stays Pending.
   sandboxStorageClass: ""
-  # What backs `/sandbox` (upstream v0.1.13, OPENSHELL_K8S_WORKSPACE_VOLUME):
+  # What backs `/sandbox` (upstream v0.1.14, OPENSHELL_K8S_WORKSPACE_VOLUME):
   # "" or persistent_volume_claim = a PVC per sandbox (upstream's default);
   # empty_dir = an emptyDir capped at sandboxStorageSize, for clusters without
   # dynamic provisioning. An emptyDir is reset whenever the sandbox's pod is
@@ -191,6 +191,16 @@ driver:
   # policy, so never set them separately. Must be a real boolean, not a string;
   # the chart refuses to render otherwise.
   allowDriverConfig: false
+  # Permit caller-selected image-pull Secret references in driver_config
+  # (upstream v0.1.14 server.drivers.kubernetes.allowDriverConfigImagePullSecrets,
+  # OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS). Default false. Needs
+  # allowDriverConfig=true, resourceAdmission.enabled=true and a required label
+  # whose value is "${workspace}" (the built-in set has one); the chart refuses
+  # to render otherwise, as the driver refuses to start. Enabling it grants the
+  # driver namespace-scoped `get` on Secrets in the shared-mode Role (as
+  # upstream's role.yaml): a get returns the full data of every Secret in the
+  # sandbox namespace, so give the sandboxes a namespace of their own.
+  allowDriverConfigImagePullSecrets: false
   # Operator approval of the external resources a sandbox attaches (caller
   # PVCs): upstream's resource admission (server.drivers.kubernetes.
   # resourceAdmission). Rendered, like allowDriverConfig, into both the
@@ -217,7 +227,7 @@ driver:
   # Sandbox runtime (isolation backend) image, digest-pinned. Upstream's
   # compiled-in default depends on build variables a git-dependency build does
   # not set, so the chart always passes it.
-  sandboxRuntimeImage: quay.io/ai-openshell/sandbox@sha256:426df4feed4afa294ffcd9c942381d3cbdf55d05cb32ea48c4f9d418715631e8
+  sandboxRuntimeImage: quay.io/ai-openshell/sandbox@sha256:a8eca740f677d1ca166bb9862a86f903e3f17eb02f83f11c427c78d9e4f9200d
   sandboxRuntimeImagePullPolicy: ""
   supervisorImagePullPolicy: ""
   # Default sandbox image when a create request names none
@@ -265,7 +275,7 @@ driver:
   otlpCertFile: ""
   otlpKeyFile: ""
   # How often the driver reads those files again, in seconds
-  # (OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS, upstream v0.1.13), so a renewed
+  # (OPENSHELL_OTLP_TLS_RELOAD_INTERVAL_SECONDS, upstream v0.1.14), so a renewed
   # certificate is picked up without a restart. Empty reads them once.
   otlpTlsReloadIntervalSeconds: ""
   # Collectors the driver hands to the sandbox supervisors: their OCSF events
@@ -365,7 +375,7 @@ driver:
 # The upstream OpenShell release (github.com/ai-openshell/openshell) this chart's driver links. Must equal
 # the tag in the workspace Cargo.toml (scripts/check-chart-render.sh).
 upstream:
-  version: v0.1.13
+  version: v0.1.14
 
 networkPolicy:
   # NetworkPolicies the chart renders:
@@ -480,7 +490,7 @@ podLabels: {}
 gateway:
   enabled: false
   # Grace period of the whole pod (gateway and driver) on shutdown. 60 s as
-  # upstream's since v0.1.13: it covers supervisor session cleanup and draining
+  # upstream's since v0.1.14: it covers supervisor session cleanup and draining
   # queued OCSF records.
   terminationGracePeriodSeconds: 60
   # Gateway container probes (upstream's timings). Each map is merged over the
@@ -502,7 +512,7 @@ gateway:
       timeoutSeconds: 1
       failureThreshold: 3
   image:
-    # Pinned by digest to the gateway image upstream published for `v0.1.13`,
+    # Pinned by digest to the gateway image upstream published for `v0.1.14`,
     # the same release as `upstream.version`, the Cargo.toml tag, the
     # supervisor and sandbox runtime images above, and the `openshell` CLI the
     # provider hook downloads. Re-pin them together when `upstream.version`
@@ -510,7 +520,7 @@ gateway:
     # shape changed. Resolve a digest with `docker buildx imagetools inspect`
     # on quay.io/ai-openshell/gateway:<upstream version without v>
     repository: quay.io/ai-openshell/gateway
-    tag: "sha256:63233dfd1b4b4bda687cadf8bc9948f90406eb5eda0efa901169faad518a006b"
+    tag: "sha256:cfb6297d0d09857f8a1677a9c5bc264f49e0a8ed1c4bf01b0eb671aa74fd00d3"
     pullPolicy: IfNotPresent
   # The gateway's name: its OCSF identity, its OTel resource and the in-process
   # driver build context. "" = the chart fullname. driver.gatewayName, the
@@ -942,7 +952,7 @@ gatewayConfig: {}
 # moved: on a LoadBalancer or NodePort Service they are public too, along with gRPC.
 # Requires enabled: true.
 # nodePort pins the gRPC port's node port (type NodePort only); null lets Kubernetes pick.
-# appProtocol of the gRPC port (upstream v0.1.13's service.appProtocol): grpc, as
+# appProtocol of the gRPC port (upstream v0.1.14's service.appProtocol): grpc, as
 # before; "" omits it. Istio reads it as it reads the port name `grpc`, so the
 # default changes nothing there; a Gateway API implementation picks the backend
 # protocol from it.

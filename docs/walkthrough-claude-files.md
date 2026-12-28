@@ -179,7 +179,7 @@ cat > /tmp/draft.md <<'EOF'
 
 Three things shipped this week:
 - Helm chart published as OCI artifact.
-- Driver release on upstream OpenShell v0.1.13.
+- Driver release on upstream OpenShell v0.1.14.
 - E2E live-cluster smoke succeeded.
 
 Two things outstanding:
@@ -426,7 +426,7 @@ kubectl -n "$NS" run cli --restart=Never --image=alpine:3.20 --command -- sleep 
 # Inside the pod (one-time setup):
 kubectl -n "$NS" exec cli -- sh -c '
   apk add --no-cache curl rsync openssh-client &&
-  curl -fsSL https://github.com/ai-openshell/openshell/releases/download/v0.1.13/openshell-x86_64-unknown-linux-musl.tar.gz \
+  curl -fsSL https://github.com/ai-openshell/openshell/releases/download/v0.1.14/openshell-x86_64-unknown-linux-musl.tar.gz \
     | tar -xz -C /usr/local/bin &&
   /usr/local/bin/openshell gateway add --local http://ods-openshell-driver-kyma:8080
 '

@@ -94,6 +94,10 @@ scripts/check-chart-render.sh fails CI when an upstream option is missing here.
 - name: OPENSHELL_SANDBOX_IMAGE_PULL_SECRETS
   value: {{ join "," . | quote }}
 {{- end }}
+{{- if $d.allowDriverConfigImagePullSecrets }}
+- name: OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS
+  value: "true"
+{{- end }}
 {{- $ssh := include "openshell-driver-kyma.managedSshIngress" . | fromJson }}
 {{- if $ssh.enabled }}
 - name: OPENSHELL_MANAGED_SSH_INGRESS_ENABLED
@@ -354,9 +358,26 @@ sandbox creation failed. */ -}}
 {{- if not (kindIs "bool" $allow) -}}
 {{- fail (printf "driver.allowDriverConfig must be a boolean (true or false), got %s %v. It renders into the gateway's TOML and the driver's admission JSON, and a string breaks the JSON." (kindOf $allow) $allow) -}}
 {{- end -}}
+{{- $pullSecrets := .Values.driver.allowDriverConfigImagePullSecrets -}}
+{{- if not (kindIs "bool" $pullSecrets) -}}
+{{- fail (printf "driver.allowDriverConfigImagePullSecrets must be a boolean (true or false), got %s %v." (kindOf $pullSecrets) $pullSecrets) -}}
+{{- end -}}
 {{- $admission := .Values.driver.resourceAdmission.enabled -}}
 {{- if not (kindIs "bool" $admission) -}}
 {{- fail (printf "driver.resourceAdmission.enabled must be a boolean (true or false), got %s %v. It renders into the gateway's TOML and the driver's admission JSON, and a string breaks the JSON." (kindOf $admission) $admission) -}}
+{{- end -}}
+{{- if $pullSecrets -}}
+{{- /* upstream validate_image_pull_secret_gate (config.rs, v0.1.14) */ -}}
+{{- if not $allow -}}
+{{- fail "driver.allowDriverConfigImagePullSecrets requires driver.allowDriverConfig=true: upstream's driver refuses to start otherwise." -}}
+{{- end -}}
+{{- if not $admission -}}
+{{- fail "driver.allowDriverConfigImagePullSecrets requires driver.resourceAdmission.enabled=true: upstream's driver refuses to start otherwise." -}}
+{{- end -}}
+{{- $rl := .Values.driver.resourceAdmission.requiredLabels -}}
+{{- if and (kindIs "map" $rl) (not (has "${workspace}" (values $rl))) -}}
+{{- fail "driver.allowDriverConfigImagePullSecrets requires a driver.resourceAdmission.requiredLabels value of \"${workspace}\" (or null for the built-in set): upstream's driver refuses to start otherwise." -}}
+{{- end -}}
 {{- end -}}
 {{- if not (has (toString .Values.driver.sandboxStorageVolume) (list "" "persistent_volume_claim" "empty_dir")) -}}
 {{- fail (printf "driver.sandboxStorageVolume must be empty, persistent_volume_claim or empty_dir, got %q: upstream's driver refuses any other value at startup." (toString .Values.driver.sandboxStorageVolume)) -}}

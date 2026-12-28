@@ -273,15 +273,15 @@ See [`install-cli.md`](install-cli.md) for the full matrix. For a
 quick smoke test on Linux (or WSL2):
 
 ```bash
-VERSION=v0.1.13
+VERSION=v0.1.14
 curl -fsSL "https://github.com/ai-openshell/openshell/releases/download/${VERSION}/openshell-x86_64-unknown-linux-musl.tar.gz" \
   | tar -xz -C /usr/local/bin
 openshell --version
 ```
 
 **Keep the CLI and the gateway on the same version.** The chart pins
-the gateway to the upstream `v0.1.13` digest (see `values.yaml`), so install
-the matching `v0.1.13` CLI. The gRPC contract does drift between releases: a
+the gateway to the upstream `v0.1.14` digest (see `values.yaml`), so install
+the matching `v0.1.14` CLI. The gRPC contract does drift between releases: a
 newer CLI against an older gateway can fail on individual commands whose
 response shape changed. If you bump one, bump the other.
 
@@ -680,7 +680,7 @@ lists the upgrade steps.
 ## Versions
 
 This tutorial targets chart `openshell-driver-kyma` `0.18.0`, which deploys
-upstream OpenShell `v0.1.13`: the gateway, supervisor and sandbox
+upstream OpenShell `v0.1.14`: the gateway, supervisor and sandbox
 runtime images are pinned by digest to that release, and the CLI you install
 in step 4 must be the same release. The agent-sandbox controller is v0.5.2.
 The chart's CI installs the chart against a real gateway image and follows a

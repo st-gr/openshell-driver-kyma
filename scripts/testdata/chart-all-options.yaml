@@ -13,6 +13,7 @@ driver:
   socket: /var/run/openshell/driver.sock
   workspaceMode: managed
   allowDriverConfig: true
+  allowDriverConfigImagePullSecrets: true
   logLevel: debug
   supervisorImage: registry.example/supervisor@sha256:0000000000000000000000000000000000000000000000000000000000000000
   sandboxRuntimeImage: registry.example/sandbox@sha256:1111111111111111111111111111111111111111111111111111111111111111
