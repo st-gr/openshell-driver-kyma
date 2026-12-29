@@ -1,0 +1,97 @@
+{{/*
+Publishing the gateway through the Kubernetes Gateway API (grpcRoute), with the
+value names and the rendering of upstream OpenShell's chart (v0.1.14): a Gateway
+when the chart creates one, a GRPCRoute for an HTTP or HTTPS listener, a TLSRoute
+for TLS passthrough. Upstream's server.disableTls is "not gateway.tls.enabled" here.
+*/}}
+
+{{/* The Gateway the route attaches to: grpcRoute.gateway.name, else <fullname>. */}}
+{{- define "openshell-driver-kyma.grpcRouteGatewayName" -}}
+{{- default (include "openshell-driver-kyma.fullname" .) .Values.grpcRoute.gateway.name -}}
+{{- end -}}
+
+{{/*
+The route's parentRefs entry. A chart-created Gateway is always in the release
+namespace; an existing one is looked up in grpcRoute.gateway.namespace.
+*/}}
+{{- define "openshell-driver-kyma.grpcRouteParentRef" -}}
+{{- $gateway := .Values.grpcRoute.gateway -}}
+- name: {{ include "openshell-driver-kyma.grpcRouteGatewayName" . }}
+  namespace: {{ ternary .Release.Namespace (default .Release.Namespace $gateway.namespace) $gateway.create }}
+  {{- with $gateway.sectionName }}
+  sectionName: {{ . | quote }}
+  {{- end }}
+{{- end -}}
+
+{{/*
+Labels of a chart-created Gateway: the chart's, without its selector labels. A
+controller may copy a Gateway's labels to the pods it provisions (Istio's does
+unless spec.infrastructure.labels is set), and with the selector labels the
+gateway Service and the chart's NetworkPolicy would select those pods too.
+*/}}
+{{- define "openshell-driver-kyma.grpcRouteGatewayLabels" -}}
+{{- $labels := omit (include "openshell-driver-kyma.labels" . | fromYaml) "app.kubernetes.io/name" "app.kubernetes.io/instance" -}}
+{{- toYaml (merge (dict "app.kubernetes.io/component" "gateway-api" "app.kubernetes.io/part-of" (include "openshell-driver-kyma.fullname" .)) $labels) -}}
+{{- end -}}
+
+{{/* Upstream's rule: v1 unless the cluster serves TLSRoute only as v1alpha2. */}}
+{{- define "openshell-driver-kyma.tlsRouteApiVersion" -}}
+{{- if or (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/TLSRoute") (not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1alpha2/TLSRoute")) -}}
+gateway.networking.k8s.io/v1
+{{- else -}}
+gateway.networking.k8s.io/v1alpha2
+{{- end -}}
+{{- end -}}
+
+{{/*
+Refuses grpcRoute values that cannot work. Upstream's checks (passthrough needs a
+gateway that serves TLS and host names; an HTTPS listener needs a certificate),
+and this chart's own: types, the listener's protocol and port, a release that has
+a gateway Service to route to, and a route that would send plaintext to a gateway
+that serves TLS.
+*/}}
+{{- define "openshell-driver-kyma.grpcRouteGuards" -}}
+{{- $route := .Values.grpcRoute -}}
+{{- $gateway := $route.gateway -}}
+{{- $listener := $gateway.listener -}}
+{{- /* A string is always true in a template: "false" would publish the gateway. */ -}}
+{{- range $key, $v := dict "grpcRoute.enabled" $route.enabled "grpcRoute.gateway.create" $gateway.create -}}
+{{- if not (kindIs "bool" $v) -}}
+{{- fail (printf "%s must be a boolean (true or false), got the %s %q." $key (kindOf $v) (toString $v)) -}}
+{{- end -}}
+{{- end -}}
+{{- if $route.enabled -}}
+{{- if not (and .Values.gateway.enabled .Values.gatewayService.enabled) -}}
+{{- fail "grpcRoute.enabled=true requires gateway.enabled=true and gatewayService.enabled=true: the route's backend is this release's Service, which exposes the gateway's port only with gatewayService.enabled." -}}
+{{- end -}}
+{{- $protocol := toString $listener.protocol -}}
+{{- if not (has $protocol (list "HTTP" "HTTPS" "TLS")) -}}
+{{- fail (printf "grpcRoute.gateway.listener.protocol must be HTTP, HTTPS or TLS (upper case), got %q: HTTP and HTTPS render a GRPCRoute, TLS a TLSRoute with passthrough." $protocol) -}}
+{{- end -}}
+{{- if not (kindIs "slice" $route.hostnames) -}}
+{{- fail (printf "grpcRoute.hostnames must be a list of host names, got the %s %q." (kindOf $route.hostnames) (toString $route.hostnames)) -}}
+{{- end -}}
+{{- if not (has (toString $listener.allowedRoutes) (list "Same" "All")) -}}
+{{- fail (printf "grpcRoute.gateway.listener.allowedRoutes must be Same or All, got %q." (toString $listener.allowedRoutes)) -}}
+{{- end -}}
+{{- $port := toString $listener.port -}}
+{{- if not (and (regexMatch "^[1-9][0-9]{0,4}$" $port) (le (atoi $port) 65535)) -}}
+{{- fail (printf "grpcRoute.gateway.listener.port must be an integer between 1 and 65535, got %q." $port) -}}
+{{- end -}}
+{{- if eq $protocol "TLS" -}}
+{{- if not .Values.gateway.tls.enabled -}}
+{{- fail "grpcRoute.gateway.listener.protocol=TLS: TLS passthrough requires gateway.tls.enabled=true, because the OpenShell gateway terminates the client's TLS itself." -}}
+{{- end -}}
+{{- if not $route.hostnames -}}
+{{- fail "grpcRoute.gateway.listener.protocol=TLS: TLS passthrough requires grpcRoute.hostnames, the server names the Gateway routes by; they must be on the gateway's server certificate." -}}
+{{- end -}}
+{{- else -}}
+{{- if and $gateway.create (eq $protocol "HTTPS") (not $listener.tls.certificateRefs) -}}
+{{- fail "grpcRoute.gateway.listener.tls.certificateRefs is required when grpcRoute.gateway.listener.protocol is HTTPS: name a kubernetes.io/tls Secret in the release namespace for the listener." -}}
+{{- end -}}
+{{- if and .Values.gateway.tls.enabled (not $route.backendTLSPolicy.enabled) -}}
+{{- fail (printf "grpcRoute.gateway.listener.protocol=%s makes the Gateway forward plaintext to the gateway Service, but gateway.tls.enabled=true: either set gateway.tls.enabled=false or enable grpcRoute.backendTLSPolicy so the Gateway re-encrypts (or use protocol TLS, which passes the client's TLS through)." $protocol) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

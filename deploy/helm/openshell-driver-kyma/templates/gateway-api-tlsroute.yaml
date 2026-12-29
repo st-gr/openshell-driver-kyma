@@ -1,0 +1,23 @@
+{{- if and .Values.grpcRoute.enabled (eq (toString .Values.grpcRoute.gateway.listener.protocol) "TLS") -}}
+{{- include "openshell-driver-kyma.grpcRouteGuards" . -}}
+{{- $fullname := include "openshell-driver-kyma.fullname" . -}}
+# The CLI's route through a Gateway API listener in TLS passthrough (upstream's
+# TLSRoute): the Gateway routes by server name and the gateway pod ends the
+# client's TLS, so a client certificate reaches it.
+apiVersion: {{ include "openshell-driver-kyma.tlsRouteApiVersion" . }}
+kind: TLSRoute
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openshell-driver-kyma.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    {{- include "openshell-driver-kyma.grpcRouteParentRef" . | nindent 4 }}
+  hostnames:
+    {{- toYaml .Values.grpcRoute.hostnames | nindent 4 }}
+  rules:
+    - backendRefs:
+        - name: {{ $fullname }}
+          port: {{ include "openshell-driver-kyma.servicePort" . }}
+{{- end }}

@@ -1,0 +1,36 @@
+{{- if and .Values.grpcRoute.enabled .Values.grpcRoute.gateway.create -}}
+{{- include "openshell-driver-kyma.grpcRouteGuards" . -}}
+{{- $listener := .Values.grpcRoute.gateway.listener -}}
+# The chart's own Gateway (upstream's grpcRoute.gateway.create). The Gateway API
+# controller of grpcRoute.gateway.className provisions what serves it; Istio's
+# runs a proxy Deployment and a LoadBalancer Service in this namespace.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ include "openshell-driver-kyma.grpcRouteGatewayName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openshell-driver-kyma.grpcRouteGatewayLabels" . | nindent 4 }}
+spec:
+  gatewayClassName: {{ .Values.grpcRoute.gateway.className }}
+  {{- with .Values.grpcRoute.gateway.infrastructure }}
+  infrastructure:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  listeners:
+    - name: {{ lower $listener.protocol }}
+      port: {{ $listener.port }}
+      protocol: {{ $listener.protocol }}
+      {{- if eq $listener.protocol "TLS" }}
+      tls:
+        mode: Passthrough
+      {{- else if eq $listener.protocol "HTTPS" }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          {{- toYaml $listener.tls.certificateRefs | nindent 10 }}
+      {{- end }}
+      allowedRoutes:
+        namespaces:
+          from: {{ $listener.allowedRoutes }}
+{{- end }}

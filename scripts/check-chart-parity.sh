@@ -567,6 +567,53 @@ try bad-u2-lb-ranges-nodeport 'gatewayService.loadBalancerSourceRanges requires 
 try bad-u2-lb-ranges-string 'gatewayService.loadBalancerSourceRanges must be a list' t \
 	--set gatewayService.type=LoadBalancer "${OIDC5[@]}" --set gatewayService.loadBalancerSourceRanges=203.0.113.0/24
 try bad-u2-annotations-string 'gatewayService.annotations must be a map' t --set gatewayService.annotations=internal
+# 26. Gateway API routes (upstream's grpcRoute): a Gateway when the chart creates one, a
+# GRPCRoute for an HTTP or HTTPS listener, a TLSRoute for TLS passthrough.
+GW26=(--set grpcRoute.enabled=true "${OIDC5[@]}")
+PASS26=("${GW26[@]}" --set gateway.tls.enabled=true --set grpcRoute.gateway.create=true
+	--set grpcRoute.gateway.listener.protocol=TLS --set grpcRoute.gateway.listener.port=443
+	--set 'grpcRoute.hostnames={api.example.com}' --set 'gateway.sandboxJwt.serverDnsNames={api.example.com}')
+try good-g1-grpcroute '' t "${GW26[@]}" --set grpcRoute.gateway.create=true
+try good-g1-fallback-name '' t "${GW26[@]}"
+try good-g1-attach '' t "${GW26[@]}" --set grpcRoute.gateway.name=shared --set grpcRoute.gateway.namespace=infra \
+	--set grpcRoute.gateway.sectionName=grpc --set 'grpcRoute.hostnames={api.example.com}'
+try good-g1-named '' t "${GW26[@]}" --set grpcRoute.gateway.create=true --set grpcRoute.gateway.name=edge \
+	--set grpcRoute.gateway.namespace=infra
+try good-g1-service-port '' t "${GW26[@]}" --set grpcRoute.gateway.create=true --set gatewayService.servicePort=443
+try good-g1-passthrough '' t "${PASS26[@]}" --api-versions gateway.networking.k8s.io/v1/TLSRoute
+try good-g1-tlsroute-alpha '' t "${PASS26[@]}" --api-versions gateway.networking.k8s.io/v1alpha2/TLSRoute
+try good-g1-infrastructure '' t "${GW26[@]}" --set grpcRoute.gateway.create=true \
+	--set-json 'grpcRoute.gateway.infrastructure={"annotations":{"example.com/dns":"api.example.com"}}'
+try good-g1-https-plaintext '' t "${GW26[@]}" --set grpcRoute.gateway.create=true \
+	--set grpcRoute.gateway.listener.protocol=HTTPS --set grpcRoute.gateway.listener.port=443 \
+	--set-json 'grpcRoute.gateway.listener.tls.certificateRefs=[{"name":"api-tls"}]'
+NOGW26='grpcRoute.enabled=true requires gateway.enabled=true and gatewayService.enabled=true'
+try bad-g1-no-gateway "$NOGW26" t "${GW26[@]}" --set gateway.enabled=false \
+	--set driver.gatewayEndpoint=http://gateway.example:8080
+try bad-g1-no-service "$NOGW26" t "${GW26[@]}" --set gatewayService.enabled=false \
+	--set driver.gatewayEndpoint=http://gateway.example:8080
+try bad-g1-enabled-string 'grpcRoute.enabled must be a boolean' t --set-string grpcRoute.enabled=false
+try bad-g1-create-string 'grpcRoute.gateway.create must be a boolean' t "${GW26[@]}" \
+	--set-string grpcRoute.gateway.create=false
+PROTO26='grpcRoute.gateway.listener.protocol must be HTTP, HTTPS or TLS'
+try bad-g1-protocol "$PROTO26" t "${GW26[@]}" --set grpcRoute.gateway.listener.protocol=tls
+try bad-g1-protocol-https "$PROTO26" t "${GW26[@]}" --set grpcRoute.gateway.listener.protocol=https
+try bad-g1-port 'grpcRoute.gateway.listener.port must be an integer between 1 and 65535' t "${GW26[@]}" \
+	--set grpcRoute.gateway.create=true --set grpcRoute.gateway.listener.port=70000
+try bad-g1-hostnames-string 'grpcRoute.hostnames must be a list' t "${GW26[@]}" --set grpcRoute.hostnames=api.example.com
+try bad-g1-passthrough-plaintext 'TLS passthrough requires gateway.tls.enabled=true' t "${GW26[@]}" \
+	--set grpcRoute.gateway.listener.protocol=TLS --set 'grpcRoute.hostnames={api.example.com}'
+try bad-g1-passthrough-no-hosts 'TLS passthrough requires grpcRoute.hostnames' t "${GW26[@]}" \
+	--set gateway.tls.enabled=true --set grpcRoute.gateway.listener.protocol=TLS
+try bad-g1-https-no-certs 'grpcRoute.gateway.listener.tls.certificateRefs is required' t "${GW26[@]}" \
+	--set grpcRoute.gateway.create=true --set grpcRoute.gateway.listener.protocol=HTTPS
+TLSBACK26='either set gateway.tls.enabled=false or enable grpcRoute.backendTLSPolicy'
+try bad-g1-https-tls-backend "$TLSBACK26" t "${GW26[@]}" --set gateway.tls.enabled=true \
+	--set grpcRoute.gateway.create=true --set grpcRoute.gateway.listener.protocol=HTTPS \
+	--set-json 'grpcRoute.gateway.listener.tls.certificateRefs=[{"name":"api-tls"}]'
+try bad-g1-http-tls-backend "$TLSBACK26" t "${GW26[@]}" --set gateway.tls.enabled=true
+try bad-g1-allowed-routes 'grpcRoute.gateway.listener.allowedRoutes must be Same or All' t "${GW26[@]}" \
+	--set grpcRoute.gateway.create=true --set grpcRoute.gateway.listener.allowedRoutes=Some
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
 import yaml
@@ -1576,6 +1623,94 @@ values = yaml.safe_load((chart / "values.yaml").read_text())
 if (values.get("storageClass") or {}).get("preflight") != {"enabled": False}:
     failures.append(f"values.yaml: storageClass.preflight is {(values.get('storageClass') or {}).get('preflight')!r}, "
                     "want {'enabled': False} (upstream v0.1.11's default)")
+
+# 26. Gateway API routes: what renders for each listener protocol, where the route attaches
+# and which Service port it names; nothing of the Gateway API by default.
+GWAPI = "gateway.networking.k8s.io"
+def gwapi(case, kind=None):
+    return [d for d in docs(case) if d.get("apiVersion", "").startswith(GWAPI + "/")
+            and (kind is None or d["kind"] == kind)]
+def one(case, kind):
+    found = gwapi(case, kind)
+    if len(found) != 1:
+        failures.append(f"{case}: rendered {len(found)} {kind} objects, want 1")
+        return None
+    return found[0]
+def kinds(case):
+    return sorted(d["kind"] for d in gwapi(case))
+BACKEND26 = [{"name": "t-openshell-driver-kyma", "port": 8080}]
+if gwapi("good-p1-defaults"):
+    failures.append(f"good-p1-defaults: Gateway API objects rendered by default: {kinds('good-p1-defaults')}")
+values = yaml.safe_load((chart / "values.yaml").read_text())
+want = {"enabled": False, "hostnames": [],
+        "gateway": {"create": False, "className": "istio", "infrastructure": {}, "name": "", "namespace": "",
+                    "sectionName": "", "listener": {"port": 80, "protocol": "HTTP", "allowedRoutes": "Same",
+                                                    "tls": {"certificateRefs": []}}}}
+got = {k: (values.get("grpcRoute") or {}).get(k, "MISSING") for k in want}
+if got != want:
+    failures.append(f"values.yaml: grpcRoute defaults are {got}, want {want}")
+if kinds("good-g1-grpcroute") != ["GRPCRoute", "Gateway"]:
+    failures.append(f"good-g1-grpcroute: Gateway API kinds are {kinds('good-g1-grpcroute')}, want a Gateway and a GRPCRoute")
+gw, route = one("good-g1-grpcroute", "Gateway"), one("good-g1-grpcroute", "GRPCRoute")
+if gw is not None:
+    want = {"gatewayClassName": "istio", "listeners": [{"name": "http", "port": 80, "protocol": "HTTP",
+            "allowedRoutes": {"namespaces": {"from": "Same"}}}]}
+    if (gw["apiVersion"], gw["metadata"]["name"], gw["spec"]) != (GWAPI + "/v1", "t-openshell-driver-kyma", want):
+        failures.append(f"good-g1-grpcroute: the Gateway is {gw['apiVersion']} {gw['metadata']['name']} {gw['spec']}")
+if route is not None:
+    want = {"parentRefs": [{"name": "t-openshell-driver-kyma", "namespace": "default"}],
+            "rules": [{"backendRefs": BACKEND26}]}
+    if (route["apiVersion"], route["spec"]) != (GWAPI + "/v1", want):
+        failures.append(f"good-g1-grpcroute: the GRPCRoute is {route['apiVersion']} {route['spec']}, want {want}")
+if kinds("good-g1-fallback-name") != ["GRPCRoute"]:
+    failures.append(f"good-g1-fallback-name: Gateway API kinds are {kinds('good-g1-fallback-name')}, want only a GRPCRoute")
+route = one("good-g1-fallback-name", "GRPCRoute")
+if route is not None and route["spec"]["parentRefs"] != [{"name": "t-openshell-driver-kyma", "namespace": "default"}]:
+    failures.append(f"good-g1-fallback-name: parentRefs are {route['spec']['parentRefs']}, want the chart fullname in the release namespace")
+if kinds("good-g1-attach") != ["GRPCRoute"]:
+    failures.append(f"good-g1-attach: Gateway API kinds are {kinds('good-g1-attach')}, want only a GRPCRoute")
+route = one("good-g1-attach", "GRPCRoute")
+if route is not None:
+    got = (route["spec"]["parentRefs"], route["spec"].get("hostnames"))
+    if got != ([{"name": "shared", "namespace": "infra", "sectionName": "grpc"}], ["api.example.com"]):
+        failures.append(f"good-g1-attach: parentRefs and hostnames are {got}")
+gw, route = one("good-g1-named", "Gateway"), one("good-g1-named", "GRPCRoute")
+if gw is not None and route is not None:
+    got = (gw["metadata"]["name"], gw["metadata"]["namespace"], route["spec"]["parentRefs"])
+    if got != ("edge", "default", [{"name": "edge", "namespace": "default"}]):
+        failures.append(f"good-g1-named: a chart-created Gateway and its parentRef are {got}, want edge in the release namespace")
+route = one("good-g1-service-port", "GRPCRoute")
+if route is not None and route["spec"]["rules"] != [{"backendRefs": [{"name": "t-openshell-driver-kyma", "port": 443}]}]:
+    failures.append(f"good-g1-service-port: rules are {route['spec']['rules']}, want the Service port 443")
+for case, version in (("good-g1-passthrough", "v1"), ("good-g1-tlsroute-alpha", "v1alpha2")):
+    if kinds(case) != ["Gateway", "TLSRoute"]:
+        failures.append(f"{case}: Gateway API kinds are {kinds(case)}, want a Gateway and a TLSRoute")
+    gw, route = one(case, "Gateway"), one(case, "TLSRoute")
+    if gw is not None:
+        want = [{"name": "tls", "port": 443, "protocol": "TLS", "tls": {"mode": "Passthrough"},
+                 "allowedRoutes": {"namespaces": {"from": "Same"}}}]
+        if gw["spec"]["listeners"] != want:
+            failures.append(f"{case}: the Gateway listeners are {gw['spec']['listeners']}, want {want}")
+    if route is not None:
+        want = {"parentRefs": [{"name": "t-openshell-driver-kyma", "namespace": "default"}],
+                "hostnames": ["api.example.com"], "rules": [{"backendRefs": BACKEND26}]}
+        if (route["apiVersion"], route["spec"]) != (f"{GWAPI}/{version}", want):
+            failures.append(f"{case}: the TLSRoute is {route['apiVersion']} {route['spec']}, want {version} {want}")
+# A controller may copy the Gateway's labels to the pods it provisions (Istio's does):
+# with the chart's selector labels the gateway Service would select those pods too.
+gw = one("good-g1-grpcroute", "Gateway")
+if gw is not None and {"app.kubernetes.io/name", "app.kubernetes.io/instance"} & set(gw["metadata"].get("labels", {})):
+    failures.append(f"good-g1-grpcroute: the Gateway carries the chart's selector labels: {gw['metadata']['labels']}")
+gw = one("good-g1-infrastructure", "Gateway")
+if gw is not None and gw["spec"].get("infrastructure") != {"annotations": {"example.com/dns": "api.example.com"}}:
+    failures.append(f"good-g1-infrastructure: spec.infrastructure is {gw['spec'].get('infrastructure')!r}")
+gw = one("good-g1-https-plaintext", "Gateway")
+if gw is not None:
+    want = [{"name": "https", "port": 443, "protocol": "HTTPS",
+             "tls": {"mode": "Terminate", "certificateRefs": [{"name": "api-tls"}]},
+             "allowedRoutes": {"namespaces": {"from": "Same"}}}]
+    if gw["spec"]["listeners"] != want or kinds("good-g1-https-plaintext") != ["GRPCRoute", "Gateway"]:
+        failures.append(f"good-g1-https-plaintext: kinds {kinds('good-g1-https-plaintext')}, listeners {gw['spec']['listeners']}")
 
 if failures:
     print("CHART_PARITY_FAIL:")
