@@ -871,11 +871,11 @@ gateway:
     # upgrade.
     serverDnsNames: []          # DNS names, e.g. [gw.example.org]; "*." prefix allowed
     serverIpAddresses: []       # IP addresses, e.g. [10.0.0.5]
-    # With gateway.certManager and gatewayIngress: how long the post-install Job waits
-    # for the issued server Secret before it copies its ca.crt into the ingress
-    # gateway's CA ConfigMap (the Job's deadline is 30 seconds longer), and whether
-    # running out of time fails the Job (upstream's pkiInitJob.timeoutSeconds and
-    # failOnTimeout).
+    # With gateway.certManager and gatewayIngress or grpcRoute.backendTLSPolicy: how
+    # long the post-install Job waits for the issued server Secret before it copies
+    # its ca.crt into the CA ConfigMap (the Job's deadline is 30 seconds longer),
+    # and whether running out of time fails the Job (upstream's
+    # pkiInitJob.timeoutSeconds and failOnTimeout).
     timeoutSeconds: 120
     failOnTimeout: true
 
@@ -1096,12 +1096,15 @@ grpcRoute:
     # example a DNS annotation for the LoadBalancer Service), or parametersRef.
     infrastructure: {}
     # Name of the Gateway. Empty = <fullname>. With create=false, the name of the
-    # existing Gateway.
+    # existing Gateway. With create=true, set a distinct name if your controller
+    # creates a proxy Service named after the Gateway: <fullname> is this
+    # release's own Service (Istio's is <name>-istio, so it needs none).
     name: ""
     # Namespace of an existing Gateway. Empty = the release namespace. A
     # chart-created Gateway is always in the release namespace.
     namespace: ""
     # Listener name on an existing Gateway. Empty = every compatible listener.
+    # Ignored for a chart-created Gateway, which has one listener.
     sectionName: ""
     listener:
       # Port of a chart-created Gateway's listener. Use 443 with HTTPS or TLS.

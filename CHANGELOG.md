@@ -31,8 +31,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     labels, because Istio copies a Gateway's labels to its proxy pods.
   - Not mirrored: `grpcRoute.replicaRouting` (one gateway replica here) and sandbox
     service URLs through the Gateway API (they stay on `gatewayIngress.serviceHosts`).
-  - Run on a Kyma cluster (Istio 1.31, Gateway API v1.6 CRDs): TLS passthrough with
-    client certificates, and an HTTPS listener with `backendTLSPolicy` and OIDC. See
+  - Run on a new install on a Kyma cluster (Istio 1.31, Gateway API v1.6 CRDs), with
+    curl rather than the CLI: TLS passthrough with client certificates, and an HTTPS
+    listener with `backendTLSPolicy` and OIDC. The guide lists what was not run. See
     "Gateway API routes" in `docs/production-deployment.md`, and "Adding a server name
     to the gateway certificate" in `docs/upgrades.md` before enabling passthrough on
     an existing install.

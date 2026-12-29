@@ -631,9 +631,11 @@ on install and upgrade.
   attaches to an existing Gateway: set `gateway.name`, `gateway.namespace` and,
   for one listener, `gateway.sectionName`.
 - No DNS record and no listener certificate. Point the host name at the
-  Gateway's address (`kubectl get gateway`), and supply the `HTTPS` listener's
-  Secret yourself. `grpcRoute.gateway.infrastructure` is passed through to the
-  Gateway; Istio copies its annotations and labels to the Service it creates.
+  Gateway's address (`kubectl get gateways.gateway.networking.k8s.io`), and
+  supply the `HTTPS` listener's Secret yourself.
+  `grpcRoute.gateway.infrastructure` is passed through to the Gateway as the
+  Gateway API defines it (annotations and labels for what the controller
+  creates, or `parametersRef`).
 - No source-address fence. `gatewayIngress.allowedCidrs` has no counterpart
   here; the gateway authenticates every call.
 - No sandbox service URLs (`openshell service expose`). They need
@@ -645,6 +647,14 @@ on install and upgrade.
 
 Istio's proxy pod sets no seccomp profile, so the release namespace must not
 enforce the Pod Security level `restricted`.
+
+`grpcRoute.backendTLSPolicy.enabled` also works without `grpcRoute.enabled`,
+for a route of your own to this release's Service. The chart then checks
+nothing about that route: making sure the gateway authenticates is yours.
+
+When the chart CA is renewed, the ConfigMap is refreshed by the next
+`helm upgrade`, as for `gatewayIngress`
+([Certificates](./certificates.md)).
 
 ### What the chart refuses
 
@@ -682,8 +692,9 @@ certificate does not: see
 ### Verify
 
 ```bash
-# Programmed=True on the Gateway, Accepted=True on the route (and the policy)
-kubectl -n openshell-system get gateway,grpcroute,tlsroute,backendtlspolicy
+# Programmed=True on the Gateway, Accepted=True on the route (and the policy).
+# The full name, because Kyma also has Istio's own Gateway kind.
+kubectl -n openshell-system get gateways.gateway.networking.k8s.io,grpcroute,tlsroute,backendtlspolicy
 
 # Passthrough: the certificate is the OpenShell gateway's (issuer CN=openshell-ca)
 openssl s_client -connect <address>:443 -servername openshell.example.org </dev/null \
@@ -699,11 +710,18 @@ printf '\0\0\0\0\0' | curl -s -o /dev/null -D - --http2 --cacert ca.crt \
 ```
 
 Both the passthrough route with client certificates and the HTTPS listener with
-`backendTLSPolicy` were run this way on a Kyma cluster (Istio 1.31, Gateway API
-v1.6 CRDs, a chart-created Gateway of class `istio`). A plaintext `HTTP`
-listener, a route attached to an existing Gateway, the cert-manager backend-CA
-job for the policy and other Gateway API controllers render as upstream's chart
-renders them and were not run.
+`backendTLSPolicy` were run this way, with curl, on a new install on a Kyma
+cluster (Istio 1.31, Gateway API v1.6 CRDs, a chart-created Gateway of class
+`istio`). Not run, only rendered:
+
+- the `openshell` CLI through a route;
+- a plaintext `HTTP` listener, and a route attached to an existing Gateway;
+- `grpcRoute` next to `gatewayIngress`;
+- `gateway.infrastructure` settings, such as annotations for a DNS controller;
+- the cert-manager backend-CA job for the policy;
+- an operator certificate through passthrough;
+- adding a host name to an install that already has its certificate;
+- Gateway API controllers other than Istio.
 
 ## Reaching a service inside a sandbox
 

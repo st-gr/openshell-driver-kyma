@@ -578,7 +578,7 @@ try good-g1-fallback-name '' t "${GW26[@]}"
 try good-g1-attach '' t "${GW26[@]}" --set grpcRoute.gateway.name=shared --set grpcRoute.gateway.namespace=infra \
 	--set grpcRoute.gateway.sectionName=grpc --set 'grpcRoute.hostnames={api.example.com}'
 try good-g1-named '' t "${GW26[@]}" --set grpcRoute.gateway.create=true --set grpcRoute.gateway.name=edge \
-	--set grpcRoute.gateway.namespace=infra
+	--set grpcRoute.gateway.namespace=infra --set grpcRoute.gateway.sectionName=grpc
 try good-g1-service-port '' t "${GW26[@]}" --set grpcRoute.gateway.create=true --set gatewayService.servicePort=443
 try good-g1-passthrough '' t "${PASS26[@]}" --api-versions gateway.networking.k8s.io/v1/TLSRoute
 try good-g1-tlsroute-alpha '' t "${PASS26[@]}" --api-versions gateway.networking.k8s.io/v1alpha2/TLSRoute
@@ -1730,7 +1730,8 @@ gw, route = one("good-g1-named", "Gateway"), one("good-g1-named", "GRPCRoute")
 if gw is not None and route is not None:
     got = (gw["metadata"]["name"], gw["metadata"]["namespace"], route["spec"]["parentRefs"])
     if got != ("edge", "default", [{"name": "edge", "namespace": "default"}]):
-        failures.append(f"good-g1-named: a chart-created Gateway and its parentRef are {got}, want edge in the release namespace")
+        failures.append(f"good-g1-named: a chart-created Gateway and its parentRef are {got}, want edge in the release "
+                        "namespace and no sectionName (namespace and sectionName describe an existing Gateway)")
 route = one("good-g1-service-port", "GRPCRoute")
 if route is not None and route["spec"]["rules"] != [{"backendRefs": [{"name": "t-openshell-driver-kyma", "port": 443}]}]:
     failures.append(f"good-g1-service-port: rules are {route['spec']['rules']}, want the Service port 443")

@@ -12,14 +12,15 @@ for TLS passthrough. Upstream's server.disableTls is "not gateway.tls.enabled" h
 
 {{/*
 The route's parentRefs entry. A chart-created Gateway is always in the release
-namespace; an existing one is looked up in grpcRoute.gateway.namespace.
+namespace and has one listener; grpcRoute.gateway.namespace and sectionName
+describe an existing Gateway only.
 */}}
 {{- define "openshell-driver-kyma.grpcRouteParentRef" -}}
 {{- $gateway := .Values.grpcRoute.gateway -}}
 - name: {{ include "openshell-driver-kyma.grpcRouteGatewayName" . }}
   namespace: {{ ternary .Release.Namespace (default .Release.Namespace $gateway.namespace) $gateway.create }}
-  {{- with $gateway.sectionName }}
-  sectionName: {{ . | quote }}
+  {{- if and $gateway.sectionName (not $gateway.create) }}
+  sectionName: {{ $gateway.sectionName | quote }}
   {{- end }}
 {{- end -}}
 
