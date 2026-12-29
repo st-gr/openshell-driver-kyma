@@ -51,9 +51,9 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "create"]
-  {{- if and .Values.gatewayIngress.enabled (not $certManager) }}
-  # The chart CA's public certificate for the ingress gateway (gateway-destinationrule.yaml),
-  # as upstream's chart grants it for its backendTLSPolicy.
+  {{- if and (include "openshell-driver-kyma.backendCaWanted" .) (not $certManager) }}
+  # The chart CA's public certificate for the ingress gateway (gateway-destinationrule.yaml)
+  # or a BackendTLSPolicy (grpcRoute.backendTLSPolicy), as upstream's chart grants it.
   - apiGroups: [""]
     resources: ["configmaps"]
     verbs: ["get", "create", "update"]
@@ -144,10 +144,11 @@ spec:
             {{- range concat $names.base (list $names.loopbackIp) $names.dnsNames $names.ipAddresses }}
             - --server-san={{ . }}
             {{- end }}
-            {{- if .Values.gatewayIngress.enabled }}
+            {{- if include "openshell-driver-kyma.backendCaWanted" . }}
             # The chart CA's public certificate as a ConfigMap (key ca.crt), which the
-            # ingress gateway verifies the gateway pod against. Upstream's generator
-            # creates it, and updates it whenever the CA changed, on every run.
+            # ingress gateway, or a Gateway with grpcRoute.backendTLSPolicy, verifies
+            # the gateway pod against. Upstream's generator creates it, and updates
+            # it whenever the CA changed, on every run.
             - --backend-ca-configmap-name={{ include "openshell-driver-kyma.gatewayCaConfigMapName" . }}
             {{- end }}
             {{- end }}

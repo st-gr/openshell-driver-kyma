@@ -614,6 +614,29 @@ try bad-g1-https-tls-backend "$TLSBACK26" t "${GW26[@]}" --set gateway.tls.enabl
 try bad-g1-http-tls-backend "$TLSBACK26" t "${GW26[@]}" --set gateway.tls.enabled=true
 try bad-g1-allowed-routes 'grpcRoute.gateway.listener.allowedRoutes must be Same or All' t "${GW26[@]}" \
 	--set grpcRoute.gateway.create=true --set grpcRoute.gateway.listener.allowedRoutes=Some
+# BackendTLSPolicy: the Gateway re-encrypts to a gateway that serves TLS and verifies it
+# against the chart CA, which the PKI hook (or, with cert-manager, the backend-CA job) writes.
+HTTPS26=("${GW26[@]}" --set gateway.tls.enabled=true --set grpcRoute.gateway.create=true
+	--set grpcRoute.gateway.listener.protocol=HTTPS --set grpcRoute.gateway.listener.port=443
+	--set-json 'grpcRoute.gateway.listener.tls.certificateRefs=[{"name":"api-tls"}]'
+	--set grpcRoute.backendTLSPolicy.enabled=true)
+try good-g2-backend-tls '' t "${HTTPS26[@]}"
+try good-g2-backend-tls-certmanager '' t "${HTTPS26[@]}" --set gateway.certManager.enabled=true
+try good-g2-overrides '' t "${HTTPS26[@]}" --set grpcRoute.backendTLSPolicy.caCertificateConfigMapName=my-ca \
+	--set grpcRoute.backendTLSPolicy.hostname=gw.example.internal
+try good-g2-http-backend-tls '' t "${GW26[@]}" --set gateway.tls.enabled=true --set grpcRoute.backendTLSPolicy.enabled=true
+try good-g2-policy-only '' t --set gateway.tls.enabled=true --set grpcRoute.backendTLSPolicy.enabled=true
+try bad-g2-plaintext 'grpcRoute.backendTLSPolicy requires gateway.tls.enabled=true' t "${GW26[@]}" \
+	--set grpcRoute.backendTLSPolicy.enabled=true
+try bad-g2-client-ca 'grpcRoute.backendTLSPolicy cannot be combined with gateway.tls.clientCa.enabled=true' t \
+	"${HTTPS26[@]}" --set gateway.tls.clientCa.enabled=true
+try bad-g2-passthrough 'TLS passthrough cannot use grpcRoute.backendTLSPolicy' t "${PASS26[@]}" \
+	--set grpcRoute.backendTLSPolicy.enabled=true
+try bad-g2-enabled-string 'grpcRoute.backendTLSPolicy.enabled must be a boolean' t \
+	--set-string grpcRoute.backendTLSPolicy.enabled=false
+try bad-g2-no-service 'grpcRoute.backendTLSPolicy.enabled=true requires gatewayService.enabled=true' t \
+	--set gateway.tls.enabled=true --set grpcRoute.backendTLSPolicy.enabled=true \
+	--set gatewayService.enabled=false --set driver.gatewayEndpoint=https://gateway.example:8080
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
 import yaml
@@ -1711,6 +1734,55 @@ if gw is not None:
              "allowedRoutes": {"namespaces": {"from": "Same"}}}]
     if gw["spec"]["listeners"] != want or kinds("good-g1-https-plaintext") != ["GRPCRoute", "Gateway"]:
         failures.append(f"good-g1-https-plaintext: kinds {kinds('good-g1-https-plaintext')}, listeners {gw['spec']['listeners']}")
+
+# BackendTLSPolicy: its target, CA and verified name; the CA ConfigMap is written for it as
+# for gatewayIngress, unless the operator names a ConfigMap of their own.
+def named(case, kind, name):
+    return next((d for d in docs(case) if d.get("kind") == kind and d["metadata"]["name"] == name), None)
+def pki_hook_ca(case):
+    """(the PKI hook writes the CA ConfigMap, its Role may write ConfigMaps)."""
+    job = named(case, "Job", "t-openshell-driver-kyma-jwt-pki-hook") or {}
+    role = named(case, "Role", "t-openshell-driver-kyma-jwt-pki-hook") or {}
+    args = [a for c in job.get("spec", {}).get("template", {}).get("spec", {}).get("containers", []) for a in c.get("args", [])]
+    verbs = sorted(v for r in role.get("rules", []) if "configmaps" in r.get("resources", []) for v in r["verbs"])
+    return ("--backend-ca-configmap-name=t-openshell-driver-kyma-gateway-ca" in args, verbs)
+def backend_ca_job(case):
+    return named(case, "Job", "t-openshell-driver-kyma-backend-ca")
+def policy_spec(ca="t-openshell-driver-kyma-gateway-ca", hostname="t-openshell-driver-kyma.default.svc.cluster.local"):
+    return {"targetRefs": [{"group": "", "kind": "Service", "name": "t-openshell-driver-kyma"}],
+            "validation": {"caCertificateRefs": [{"group": "", "kind": "ConfigMap", "name": ca}], "hostname": hostname}}
+values = yaml.safe_load((chart / "values.yaml").read_text())
+got = (values.get("grpcRoute") or {}).get("backendTLSPolicy")
+if got != {"enabled": False, "caCertificateConfigMapName": "", "hostname": ""}:
+    failures.append(f"values.yaml: grpcRoute.backendTLSPolicy defaults are {got!r}")
+if set(values.get("grpcRoute") or {}) != {"enabled", "hostnames", "gateway", "backendTLSPolicy"}:
+    failures.append(f"values.yaml: grpcRoute keys are {sorted(values.get('grpcRoute') or {})}")
+for case, want_kinds, want_spec in (
+        ("good-g2-backend-tls", ["BackendTLSPolicy", "GRPCRoute", "Gateway"], policy_spec()),
+        ("good-g2-backend-tls-certmanager", ["BackendTLSPolicy", "GRPCRoute", "Gateway"], policy_spec()),
+        ("good-g2-overrides", ["BackendTLSPolicy", "GRPCRoute", "Gateway"], policy_spec("my-ca", "gw.example.internal")),
+        ("good-g2-http-backend-tls", ["BackendTLSPolicy", "GRPCRoute"], policy_spec()),
+        ("good-g2-policy-only", ["BackendTLSPolicy"], policy_spec())):
+    if kinds(case) != want_kinds:
+        failures.append(f"{case}: Gateway API kinds are {kinds(case)}, want {want_kinds}")
+    policy = one(case, "BackendTLSPolicy")
+    if policy is not None and (policy["apiVersion"], policy["metadata"]["name"], policy["spec"]) != (
+            GWAPI + "/v1", "t-openshell-driver-kyma", want_spec):
+        failures.append(f"{case}: the BackendTLSPolicy is {policy['apiVersion']} {policy['metadata']['name']} "
+                        f"{policy['spec']}, want {want_spec}")
+for case, want in (("good-g2-backend-tls", (True, ["create", "get", "update"])),
+                   ("good-g2-policy-only", (True, ["create", "get", "update"])),
+                   ("good-g2-overrides", (False, [])), ("good-g2-backend-tls-certmanager", (False, [])),
+                   ("good-p7-tls", (False, [])), ("good-g1-passthrough", (False, []))):
+    if pki_hook_ca(case) != want:
+        failures.append(f"{case}: the PKI hook's CA ConfigMap argument and ConfigMap verbs are {pki_hook_ca(case)}, want {want}")
+job = backend_ca_job("good-g2-backend-tls-certmanager")
+args = [a for c in (job or {}).get("spec", {}).get("template", {}).get("spec", {}).get("containers", []) for a in c.get("args", [])]
+if "--backend-ca-configmap-name=t-openshell-driver-kyma-gateway-ca" not in args:
+    failures.append(f"good-g2-backend-tls-certmanager: no backend-CA job writes the CA ConfigMap (args {args})")
+for case in ("good-g2-backend-tls", "good-g2-overrides"):
+    if backend_ca_job(case) is not None:
+        failures.append(f"{case}: the backend-CA job rendered without cert-manager or for an operator's ConfigMap")
 
 if failures:
     print("CHART_PARITY_FAIL:")

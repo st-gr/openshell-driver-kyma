@@ -44,6 +44,25 @@ gateway.networking.k8s.io/v1alpha2
 {{- end -}}
 
 {{/*
+The ConfigMap (key ca.crt) a BackendTLSPolicy verifies the gateway against:
+grpcRoute.backendTLSPolicy.caCertificateConfigMapName, else the chart CA's
+(openshell-driver-kyma.gatewayCaConfigMapName).
+*/}}
+{{- define "openshell-driver-kyma.backendCaConfigMapName" -}}
+{{- default (include "openshell-driver-kyma.gatewayCaConfigMapName" .) .Values.grpcRoute.backendTLSPolicy.caCertificateConfigMapName -}}
+{{- end -}}
+
+{{/*
+"true" when the chart must write the chart CA's ConfigMap, else empty: the ingress
+gateway (gatewayIngress) or a BackendTLSPolicy without a ConfigMap of the
+operator's own verifies the gateway against it.
+*/}}
+{{- define "openshell-driver-kyma.backendCaWanted" -}}
+{{- $policy := .Values.grpcRoute.backendTLSPolicy -}}
+{{- if or .Values.gatewayIngress.enabled (and $policy.enabled (not $policy.caCertificateConfigMapName)) -}}true{{- end -}}
+{{- end -}}
+
+{{/*
 Refuses grpcRoute values that cannot work. Upstream's checks (passthrough needs a
 gateway that serves TLS and host names; an HTTPS listener needs a certificate),
 and this chart's own: types, the listener's protocol and port, a release that has
@@ -55,9 +74,21 @@ that serves TLS.
 {{- $gateway := $route.gateway -}}
 {{- $listener := $gateway.listener -}}
 {{- /* A string is always true in a template: "false" would publish the gateway. */ -}}
-{{- range $key, $v := dict "grpcRoute.enabled" $route.enabled "grpcRoute.gateway.create" $gateway.create -}}
+{{- $policy := $route.backendTLSPolicy -}}
+{{- range $key, $v := dict "grpcRoute.enabled" $route.enabled "grpcRoute.gateway.create" $gateway.create "grpcRoute.backendTLSPolicy.enabled" $policy.enabled -}}
 {{- if not (kindIs "bool" $v) -}}
 {{- fail (printf "%s must be a boolean (true or false), got the %s %q." $key (kindOf $v) (toString $v)) -}}
+{{- end -}}
+{{- end -}}
+{{- if $policy.enabled -}}
+{{- if not .Values.gateway.tls.enabled -}}
+{{- fail "grpcRoute.backendTLSPolicy requires gateway.tls.enabled=true: the policy makes a Gateway connect to the gateway pod with TLS, which the pod must serve." -}}
+{{- end -}}
+{{- if not .Values.gatewayService.enabled -}}
+{{- fail "grpcRoute.backendTLSPolicy.enabled=true requires gatewayService.enabled=true: the policy targets this release's Service, which exposes the gateway's port only with gatewayService.enabled." -}}
+{{- end -}}
+{{- if .Values.gateway.tls.clientCa.enabled -}}
+{{- fail "grpcRoute.backendTLSPolicy cannot be combined with gateway.tls.clientCa.enabled=true: a Gateway has no client certificate to present to the gateway pod. For client certificates use grpcRoute.gateway.listener.protocol=TLS (passthrough) without the policy." -}}
 {{- end -}}
 {{- end -}}
 {{- if $route.enabled -}}
@@ -82,6 +113,9 @@ that serves TLS.
 {{- if not .Values.gateway.tls.enabled -}}
 {{- fail "grpcRoute.gateway.listener.protocol=TLS: TLS passthrough requires gateway.tls.enabled=true, because the OpenShell gateway terminates the client's TLS itself." -}}
 {{- end -}}
+{{- if $policy.enabled -}}
+{{- fail "grpcRoute.gateway.listener.protocol=TLS: TLS passthrough cannot use grpcRoute.backendTLSPolicy, because the client's TLS passes to the OpenShell gateway unopened; set grpcRoute.backendTLSPolicy.enabled=false." -}}
+{{- end -}}
 {{- if not $route.hostnames -}}
 {{- fail "grpcRoute.gateway.listener.protocol=TLS: TLS passthrough requires grpcRoute.hostnames, the server names the Gateway routes by; they must be on the gateway's server certificate." -}}
 {{- end -}}
@@ -89,7 +123,7 @@ that serves TLS.
 {{- if and $gateway.create (eq $protocol "HTTPS") (not $listener.tls.certificateRefs) -}}
 {{- fail "grpcRoute.gateway.listener.tls.certificateRefs is required when grpcRoute.gateway.listener.protocol is HTTPS: name a kubernetes.io/tls Secret in the release namespace for the listener." -}}
 {{- end -}}
-{{- if and .Values.gateway.tls.enabled (not $route.backendTLSPolicy.enabled) -}}
+{{- if and .Values.gateway.tls.enabled (not $policy.enabled) -}}
 {{- fail (printf "grpcRoute.gateway.listener.protocol=%s makes the Gateway forward plaintext to the gateway Service, but gateway.tls.enabled=true: either set gateway.tls.enabled=false or enable grpcRoute.backendTLSPolicy so the Gateway re-encrypts (or use protocol TLS, which passes the client's TLS through)." $protocol) -}}
 {{- end -}}
 {{- end -}}
