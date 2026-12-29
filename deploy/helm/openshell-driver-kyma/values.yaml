@@ -871,11 +871,11 @@ gateway:
     # upgrade.
     serverDnsNames: []          # DNS names, e.g. [gw.example.org]; "*." prefix allowed
     serverIpAddresses: []       # IP addresses, e.g. [10.0.0.5]
-    # With gateway.certManager and gatewayIngress: how long the post-install Job waits
-    # for the issued server Secret before it copies its ca.crt into the ingress
-    # gateway's CA ConfigMap (the Job's deadline is 30 seconds longer), and whether
-    # running out of time fails the Job (upstream's pkiInitJob.timeoutSeconds and
-    # failOnTimeout).
+    # With gateway.certManager and gatewayIngress or grpcRoute.backendTLSPolicy: how
+    # long the post-install Job waits for the issued server Secret before it copies
+    # its ca.crt into the CA ConfigMap (the Job's deadline is 30 seconds longer),
+    # and whether running out of time fails the Job (upstream's
+    # pkiInitJob.timeoutSeconds and failOnTimeout).
     timeoutSeconds: 120
     failOnTimeout: true
 
@@ -1055,6 +1055,84 @@ gatewayIngress:
   serviceHosts:
     enabled: false
     workspaces: [default]
+
+# Remote access through the Kubernetes Gateway API, with the value names of
+# upstream OpenShell's chart (grpcRoute, v0.1.14). An alternative to gatewayIngress
+# that does not touch the cluster's shared Istio ingress gateway. Requires a
+# Gateway API controller (Kyma's Istio provides the GatewayClass "istio"),
+# gateway.enabled and gatewayService.enabled, and an authenticating gateway
+# (gateway.oidc, or client certificates with protocol TLS).
+#
+# gateway.listener.protocol selects what is rendered:
+#   HTTP   a GRPCRoute. The listener is plaintext: tokens travel unencrypted
+#          unless something in front of the Gateway terminates TLS.
+#   HTTPS  a GRPCRoute. The Gateway terminates the client's TLS with
+#          listener.tls.certificateRefs. With gateway.tls.enabled it must
+#          re-encrypt to the gateway pod: enable backendTLSPolicy.
+#   TLS    a TLSRoute in passthrough mode. The gateway pod ends the client's TLS
+#          itself, so client certificates reach it (gateway.tls.clientCa). Needs
+#          gateway.tls.enabled, hostnames, and those names on the gateway's
+#          server certificate (gateway.sandboxJwt.serverDnsNames, or
+#          gateway.certManager.serverDnsNames).
+# Sandbox service URLs (`openshell service expose`) are not published this way;
+# they need gatewayIngress.serviceHosts. Upstream's replicaRouting is not mirrored.
+grpcRoute:
+  enabled: false
+  # Host names the route matches. Required for protocol TLS; otherwise empty
+  # matches every host of the listener.
+  hostnames: []
+  gateway:
+    # true creates a Gateway in the release namespace. With class "istio" that
+    # provisions a proxy Deployment and a LoadBalancer Service of its own there
+    # (a public address, unless `infrastructure` says otherwise). false attaches
+    # the route to an existing Gateway: set name, namespace and, to pick one
+    # listener, sectionName.
+    create: false
+    # GatewayClass of a chart-created Gateway. Upstream's default is "eg" (Envoy
+    # Gateway); this chart's is the class Kyma's Istio provides.
+    className: "istio"
+    # Standard Gateway infrastructure settings of a chart-created Gateway:
+    # labels and annotations the controller copies to what it provisions (for
+    # example a DNS annotation for the LoadBalancer Service), or parametersRef.
+    infrastructure: {}
+    # Name of the Gateway. Empty = <fullname>. With create=false, the name of the
+    # existing Gateway. With create=true, set a distinct name if your controller
+    # creates a proxy Service named after the Gateway: <fullname> is this
+    # release's own Service (Istio's is <name>-istio, so it needs none).
+    name: ""
+    # Namespace of an existing Gateway. Empty = the release namespace. A
+    # chart-created Gateway is always in the release namespace.
+    namespace: ""
+    # Listener name on an existing Gateway. Empty = every compatible listener.
+    # Ignored for a chart-created Gateway, which has one listener.
+    sectionName: ""
+    listener:
+      # Port of a chart-created Gateway's listener. Use 443 with HTTPS or TLS.
+      port: 80
+      # HTTP, HTTPS or TLS (see above). Also selects the route kind when the
+      # route attaches to an existing Gateway.
+      protocol: HTTP
+      # Same = only routes of the release namespace may attach; All = any namespace.
+      allowedRoutes: Same
+      tls:
+        # For protocol HTTPS: the listener's certificate, as a list of
+        # {name: <kubernetes.io/tls Secret in the release namespace>}. The
+        # chart does not create the Secret.
+        certificateRefs: []
+  # For protocol HTTP or HTTPS with gateway.tls.enabled: a BackendTLSPolicy, so
+  # the Gateway connects to the gateway pod with TLS and verifies its certificate.
+  # Not with gateway.tls.clientCa.enabled (the Gateway has no client certificate
+  # to present) and not with protocol TLS.
+  backendTLSPolicy:
+    enabled: false
+    # ConfigMap (key ca.crt) with the CA that signed the gateway's server
+    # certificate. Empty = <fullname>-gateway-ca, which the chart's PKI hook
+    # writes (with gateway.certManager, the backend-CA job).
+    caCertificateConfigMapName: ""
+    # The name the Gateway verifies on the gateway's certificate. Empty = the
+    # Service's <fullname>.<namespace>.svc.cluster.local, which every
+    # certificate the chart issues carries.
+    hostname: ""
 
 # Optional: declaratively configure an inference provider through upstream's
 # provider-profile model. The chart renders a provider profile (a ConfigMap:

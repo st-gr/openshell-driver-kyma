@@ -1,0 +1,24 @@
+{{- if and .Values.grpcRoute.enabled (ne (toString .Values.grpcRoute.gateway.listener.protocol) "TLS") -}}
+{{- include "openshell-driver-kyma.grpcRouteGuards" . -}}
+{{- $fullname := include "openshell-driver-kyma.fullname" . -}}
+# The CLI's route through a Gateway API listener that speaks HTTP or HTTPS
+# (upstream's GRPCRoute): gRPC to this release's gateway Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GRPCRoute
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openshell-driver-kyma.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    {{- include "openshell-driver-kyma.grpcRouteParentRef" . | nindent 4 }}
+  {{- with .Values.grpcRoute.hostnames }}
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - backendRefs:
+        - name: {{ $fullname }}
+          port: {{ include "openshell-driver-kyma.servicePort" . }}
+{{- end }}

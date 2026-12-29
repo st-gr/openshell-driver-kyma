@@ -66,8 +66,9 @@ dict, gatewayConfig merged and the chart's value applied), `root`, and `fromConf
 
 {{/*
 Refuses publishing a gateway that admits unauthenticated callers. Published means
-gatewayIngress.enabled or a gatewayService.type other than ClusterIP. A published
-Service also needs an OIDC issuer or an effective client CA: no ingress fences it.
+gatewayIngress.enabled, grpcRoute.enabled or a gatewayService.type other than
+ClusterIP. A Gateway API route and a published Service also need an OIDC issuer or
+an effective client CA: no ingress fences them.
 Takes a dict with `config` (the gateway TOML dict, gatewayConfig merged and the
 chart's value applied) and `root`. A ClusterIP-only gateway (local development)
 may stay unauthenticated.
@@ -76,13 +77,21 @@ may stay unauthenticated.
 {{- $v := .root.Values -}}
 {{- $type := toString $v.gatewayService.type -}}
 {{- $published := "" -}}
+{{- /* Only a boolean true: a string is refused, with its own message, by grpcRouteGuards. */ -}}
+{{- $route := eq (toJson $v.grpcRoute.enabled) "true" -}}
 {{- if $v.gatewayIngress.enabled -}}
 {{- $published = "gatewayIngress.enabled" -}}
+{{- else if $route -}}
+{{- $published = "grpcRoute.enabled" -}}
 {{- else if and $type (ne $type "ClusterIP") -}}
 {{- $published = printf "gatewayService.type=%s" $type -}}
 {{- end -}}
 {{- if $published -}}
-{{- if and $type (ne $type "ClusterIP") (not $v.gateway.oidc.issuer) (not (and $v.gateway.tls.enabled $v.gateway.tls.clientCa.enabled)) -}}
+{{- $authenticates := or $v.gateway.oidc.issuer (and $v.gateway.tls.enabled $v.gateway.tls.clientCa.enabled) -}}
+{{- if and $route (not $authenticates) -}}
+{{- fail "grpcRoute.enabled=true publishes the gateway; set gateway.oidc.issuer or enable gateway.tls with gateway.tls.clientCa.enabled (client certificates reach the gateway only with grpcRoute.gateway.listener.protocol=TLS)" -}}
+{{- end -}}
+{{- if and $type (ne $type "ClusterIP") (not $authenticates) -}}
 {{- fail (printf "gatewayService.type=%s publishes the gateway; set gateway.oidc.issuer or enable gateway.tls with gateway.tls.clientCa.enabled" $type) -}}
 {{- end -}}
 {{- $auth := get .config "openshell.gateway.auth" | default dict -}}

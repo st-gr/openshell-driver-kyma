@@ -1,0 +1,26 @@
+{{- if .Values.grpcRoute.backendTLSPolicy.enabled -}}
+{{- include "openshell-driver-kyma.grpcRouteGuards" . -}}
+{{- $fullname := include "openshell-driver-kyma.fullname" . -}}
+# Upstream's BackendTLSPolicy: a Gateway that routes to this release's gateway
+# Service connects with TLS and verifies the gateway's certificate against the
+# chart CA. Rendered with the policy's own switch, as upstream's is, so a route
+# the operator owns is covered too.
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openshell-driver-kyma.labels" . | nindent 4 }}
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: {{ $fullname }}
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: {{ include "openshell-driver-kyma.backendCaConfigMapName" . }}
+    hostname: {{ default (printf "%s.%s.svc.cluster.local" $fullname .Release.Namespace) .Values.grpcRoute.backendTLSPolicy.hostname }}
+{{- end }}

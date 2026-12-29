@@ -41,11 +41,13 @@ gateway:
   Gardener refuses a certificate that outlives its CA, and cert-manager cuts it
   short. The chart always sets `caDuration` explicitly (ten years by default) and
   fails the render when the rule is broken.
-- **CA renewal.** The Istio ingress verifies the gateway against the ConfigMap
+- **CA renewal.** The Istio ingress, or a Gateway with
+  `grpcRoute.backendTLSPolicy`, verifies the gateway against the ConfigMap
   `<fullname>-gateway-ca`, which a post-install Job fills from the server
-  Secret's `ca.crt` (only with `gatewayIngress.enabled`). When the CA is renewed,
-  the ingress keeps trusting the old one until the Job runs again: run
-  `helm upgrade` with the same values to refresh the ConfigMap.
+  Secret's `ca.crt` (only with `gatewayIngress.enabled` or
+  `grpcRoute.backendTLSPolicy.enabled`). When the CA is renewed, they keep
+  trusting the old one until the Job runs again: run `helm upgrade` with the
+  same values to refresh the ConfigMap.
 - **Switching an existing install** between the PKI hook and cert-manager or
   Gardener, in either direction: delete the server, client and JWT-keys Secrets,
   run `helm upgrade`, restart the gateway, and recreate or restart the running

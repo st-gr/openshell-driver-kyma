@@ -1,8 +1,9 @@
-{{- if and .Values.gateway.enabled .Values.gateway.sandboxJwt.enabled .Values.gateway.certManager.enabled .Values.gatewayIngress.enabled -}}
+{{- if and .Values.gateway.enabled .Values.gateway.sandboxJwt.enabled .Values.gateway.certManager.enabled (include "openshell-driver-kyma.backendCaWanted" .) -}}
 # Post-install / post-upgrade hook (upstream's <fullname>-certgen-backend-ca Job):
 # with certificates from gateway.certManager, polls for the issued server Secret and
-# copies its ca.crt into the ConfigMap the ingress gateway verifies the gateway pod
-# against (gateway-destinationrule.yaml). It runs after the release's resources,
+# copies its ca.crt into the ConfigMap the ingress gateway (gateway-destinationrule.yaml)
+# or a BackendTLSPolicy (grpcRoute.backendTLSPolicy) verifies the gateway pod
+# against. It runs after the release's resources,
 # Certificates included, are applied, so issuing has started before the poll does.
 # Without cert-manager the pre-install PKI hook writes that ConfigMap itself.
 # A renewed CA reaches the ConfigMap on the next helm upgrade.
