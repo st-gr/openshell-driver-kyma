@@ -64,10 +64,13 @@ operator's own verifies the gateway against it.
 
 {{/*
 Refuses grpcRoute values that cannot work. Upstream's checks (passthrough needs a
-gateway that serves TLS and host names; an HTTPS listener needs a certificate),
+gateway that serves TLS and host names; an HTTPS listener needs a certificate; a
+BackendTLSPolicy needs a gateway that serves TLS and takes no client certificate),
 and this chart's own: types, the listener's protocol and port, a release that has
-a gateway Service to route to, and a route that would send plaintext to a gateway
-that serves TLS.
+a gateway Service to route to, a route that would send plaintext to a gateway
+that serves TLS, and a passthrough host name that is not on the certificate the
+chart issues. openshell-driver-kyma.publishAuthGuard refuses a route to a gateway
+that does not authenticate.
 */}}
 {{- define "openshell-driver-kyma.grpcRouteGuards" -}}
 {{- $route := .Values.grpcRoute -}}
@@ -118,6 +121,19 @@ that serves TLS.
 {{- end -}}
 {{- if not $route.hostnames -}}
 {{- fail "grpcRoute.gateway.listener.protocol=TLS: TLS passthrough requires grpcRoute.hostnames, the server names the Gateway routes by; they must be on the gateway's server certificate." -}}
+{{- end -}}
+{{- /* The client verifies the gateway's own certificate under the route's host name. The
+chart issues that certificate with openshell-driver-kyma.pkiServerNames; a "*." name
+covers one label, as in a certificate. */ -}}
+{{- $names := include "openshell-driver-kyma.pkiServerNames" . | fromJson -}}
+{{- $onCert := concat $names.base $names.dnsNames -}}
+{{- $source := ternary "gateway.certManager.serverDnsNames" "gateway.sandboxJwt.serverDnsNames" (eq (toString .Values.gateway.certManager.enabled) "true") -}}
+{{- range $route.hostnames -}}
+{{- $host := toString . -}}
+{{- $wildcard := printf "*.%s" (join "." (rest (splitList "." $host))) -}}
+{{- if not (or (has $host $onCert) (and (not (hasPrefix "*." $host)) (has $wildcard $onCert))) -}}
+{{- fail (printf "grpcRoute.hostnames entry %s is not in %s: with TLS passthrough the client verifies the gateway's own server certificate under that name, so list it there (a \"*.\" entry covers one label). An install that already has its certificate needs a new one for the name to take effect (docs/production-deployment.md, Gateway API routes)." $host $source) -}}
+{{- end -}}
 {{- end -}}
 {{- else -}}
 {{- if and $gateway.create (eq $protocol "HTTPS") (not $listener.tls.certificateRefs) -}}

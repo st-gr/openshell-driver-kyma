@@ -637,6 +637,35 @@ try bad-g2-enabled-string 'grpcRoute.backendTLSPolicy.enabled must be a boolean'
 try bad-g2-no-service 'grpcRoute.backendTLSPolicy.enabled=true requires gatewayService.enabled=true' t \
 	--set gateway.tls.enabled=true --set grpcRoute.backendTLSPolicy.enabled=true \
 	--set gatewayService.enabled=false --set driver.gatewayEndpoint=https://gateway.example:8080
+# A route publishes the gateway: it must authenticate (OIDC, or client certificates through
+# passthrough), and passthrough host names must be on the certificate the chart issues.
+PASSNOAUTH26=(--set grpcRoute.enabled=true --set gateway.tls.enabled=true --set grpcRoute.gateway.create=true
+	--set grpcRoute.gateway.listener.protocol=TLS --set grpcRoute.gateway.listener.port=443
+	--set 'grpcRoute.hostnames={api.example.com}')
+try bad-g3-unauthenticated "$UNAUTH8 grpcRoute.enabled publishes it" t "${GW26[@]}" \
+	--set-json 'gatewayConfig={"openshell.gateway.auth":{"allow_unauthenticated_users":true}}'
+try bad-g3-unauthenticated-value "$UNAUTH8 grpcRoute.enabled publishes it" t "${GW26[@]}" \
+	--set gateway.auth.allowUnauthenticatedUsers=true
+try bad-g3-no-auth "grpcRoute.enabled=true $NOAUTH8" t --set grpcRoute.enabled=true
+try bad-g3-no-auth-passthrough "grpcRoute.enabled=true $NOAUTH8" t "${PASSNOAUTH26[@]}" \
+	--set 'gateway.sandboxJwt.serverDnsNames={api.example.com}'
+try good-g3-client-ca '' t "${PASSNOAUTH26[@]}" --set gateway.tls.clientCa.enabled=true \
+	--set 'gateway.sandboxJwt.serverDnsNames={api.example.com}'
+try good-g3-with-ingress '' t "${ING8[@]}" --set grpcRoute.enabled=true --set grpcRoute.gateway.create=true \
+	--set grpcRoute.gateway.listener.protocol=TLS --set grpcRoute.gateway.listener.port=443 \
+	--set 'grpcRoute.hostnames={api.example.com}' --set 'gateway.sandboxJwt.serverDnsNames={api.example.com}'
+try bad-g3-san-missing 'grpcRoute.hostnames entry b.example.com is not in gateway.sandboxJwt.serverDnsNames' t \
+	"${PASS26[@]}" --set 'grpcRoute.hostnames={api.example.com,b.example.com}'
+try bad-g3-san-missing-certmanager 'grpcRoute.hostnames entry api.example.com is not in gateway.certManager.serverDnsNames' t \
+	"${PASSNOAUTH26[@]}" "${OIDC5[@]}" --set gateway.certManager.enabled=true
+try good-g3-san-certmanager '' t "${PASSNOAUTH26[@]}" "${OIDC5[@]}" --set gateway.certManager.enabled=true \
+	--set 'gateway.certManager.serverDnsNames={api.example.com}'
+try good-g3-san-wildcard '' t "${PASSNOAUTH26[@]}" "${OIDC5[@]}" --set 'gateway.sandboxJwt.serverDnsNames={*.example.com}'
+try bad-g3-san-wildcard-depth 'grpcRoute.hostnames entry a.b.example.com is not in gateway.sandboxJwt.serverDnsNames' t \
+	"${PASSNOAUTH26[@]}" "${OIDC5[@]}" --set 'grpcRoute.hostnames={a.b.example.com}' \
+	--set 'gateway.sandboxJwt.serverDnsNames={*.example.com}'
+try good-g3-san-service-name '' t "${PASSNOAUTH26[@]}" "${OIDC5[@]}" \
+	--set 'grpcRoute.hostnames={t-openshell-driver-kyma.default.svc.cluster.local}'
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
 import yaml
@@ -1783,6 +1812,11 @@ if "--backend-ca-configmap-name=t-openshell-driver-kyma-gateway-ca" not in args:
 for case in ("good-g2-backend-tls", "good-g2-overrides"):
     if backend_ca_job(case) is not None:
         failures.append(f"{case}: the backend-CA job rendered without cert-manager or for an operator's ConfigMap")
+
+# Both ways of publishing can be on: the ingress routes and the Gateway API route render together.
+got = sorted(d["kind"] for d in docs("good-g3-with-ingress") if d["kind"] in ("VirtualService", "TLSRoute", "Gateway"))
+if got != ["Gateway", "TLSRoute", "VirtualService", "VirtualService"]:
+    failures.append(f"good-g3-with-ingress: route kinds are {got}, want the ingress VirtualServices next to a Gateway and a TLSRoute")
 
 if failures:
     print("CHART_PARITY_FAIL:")
