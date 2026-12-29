@@ -191,8 +191,8 @@ operator has to check, with scripts/ingress-non-http-servers.sh. */ -}}
 {{- if not $in.allowedCidrs -}}
 {{- fail "gatewayIngress.serviceHosts.enabled=true requires gatewayIngress.allowedCidrs: a browser request to a sandbox service URL carries no token, so the source address is the only fence." -}}
 {{- end -}}
-{{- if eq (int .Values.gateway.grpcPort) 80 -}}
-{{- fail "gatewayIngress.serviceHosts.enabled=true cannot be combined with gateway.grpcPort=80: the Service's http-services port is 80." -}}
+{{- if eq (int (include "openshell-driver-kyma.servicePort" .)) 80 -}}
+{{- fail (printf "gatewayIngress.serviceHosts.enabled=true cannot be combined with %s=80: the Service's http-services port is 80." (ternary "gateway.grpcPort" "gatewayService.servicePort" (kindIs "invalid" .Values.gatewayService.servicePort))) -}}
 {{- end -}}
 {{- if not (and (kindIs "slice" $in.serviceHosts.workspaces) $in.serviceHosts.workspaces) -}}
 {{- fail "gatewayIngress.serviceHosts.enabled=true requires gatewayIngress.serviceHosts.workspaces: the workspaces whose sandbox service URLs are published (for example [default]). Routes and policies match their hosts as <workspace>--*, never the whole domain." -}}

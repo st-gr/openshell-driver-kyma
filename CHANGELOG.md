@@ -6,6 +6,48 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-28
+
+### Changed
+
+- **Upstream OpenShell v0.1.13 → v0.1.14**: crates, chart `upstream.version`, and the
+  gateway, supervisor and sandbox-runtime digests.
+  - New opt-in `driver.allowDriverConfigImagePullSecrets` (upstream's
+    `allow_driver_config_image_pull_secrets`, `OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS`),
+    default false. It needs `allowDriverConfig`, `resourceAdmission.enabled` and a
+    `${workspace}` required label (the chart refuses to render otherwise, as the driver
+    refuses to start) and adds Secret `get` to the shared-mode Role. Nothing changes
+    unless it is set, so this does not break existing installs. Upstream's clusterrole is
+    unchanged, so managed/operator modes get no extra rights from it.
+  - Upstream's `KubernetesComputeConfig` gained `trusted_sidecar` (None here),
+    `sandbox_node_selector` (empty here) and the image-pull flag; mirrored in
+    `upstream_args.rs`. Warm-pool `enabled`/`revision` were removed upstream; we use the
+    default settings, so no change. upstream `main.rs` outside the option surface did not change.
+  - Not mirrored, and why (see Known limitations in `docs/production-deployment.md`):
+    upstream's optional Envoy discovery proxy (`proxy.*`) needs the supervisor app
+    listener, and the experimental `trusted_sidecar` and `sandbox_node_selector` are
+    options of the driver built into the gateway; upstream's standalone driver leaves
+    all three off, and so does this one. Upstream's Gateway API TLSRoute (TLS
+    passthrough to the gateway) has no counterpart either: this chart routes through
+    Istio.
+
+### Added
+
+- **`gatewayService.servicePort`** (upstream v0.1.14's `service.servicePort`): the port
+  the gateway Service exposes for gRPC, apart from the gateway's listener
+  (`gateway.grpcPort`). `null`, the default, exposes the listener's port as before.
+  The endpoint sandboxes dial, the `gatewayIngress` route and the provider hook follow
+  it. Set it before creating sandboxes: existing ones keep the endpoint they were
+  created with.
+- **`gatewayService.annotations`, `loadBalancerClass` and `loadBalancerSourceRanges`**
+  (upstream v0.1.14's `service.*`): annotations on the gateway's Service, and the
+  load balancer's class and client CIDR ranges, which need `type: LoadBalancer`.
+
+### Fixed
+
+- `gatewayIngress.serviceHosts` refused `gateway.grpcPort=80` even when the Service
+  exposed another port; the check is now on the Service's port.
+
 ## [0.18.0] — 2026-12-21
 
 ### Changed

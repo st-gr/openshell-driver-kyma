@@ -130,7 +130,7 @@ spec:
               drop: [ALL]
           env:
             - name: GATEWAY_URL
-              value: "{{ ternary "https" "http" .Values.gateway.tls.enabled }}://{{ include "openshell-driver-kyma.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.gateway.grpcPort }}"
+              value: "{{ ternary "https" "http" .Values.gateway.tls.enabled }}://{{ include "openshell-driver-kyma.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "openshell-driver-kyma.servicePort" . }}"
             - name: GATEWAY_HEALTH_URL
               # Gateway HTTP healthz lives on a different port from the gRPC
               # port, in plain HTTP whatever gateway.tls.enabled says. Requires

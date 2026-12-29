@@ -526,6 +526,47 @@ try bad-t1-otlp-reload-text 'driver.otlpTlsReloadIntervalSeconds must be empty o
 	--set-string driver.otlpTlsReloadIntervalSeconds=5m
 try good-t2-app-protocol '' t --set gatewayService.appProtocol=kubernetes.io/h2c
 try good-t2-app-protocol-off '' t --set-string gatewayService.appProtocol=
+# 25. Upstream v0.1.14: the image-pull-secret opt-in (its three requirements, its env and its
+# Role rule), and the gateway Service's own port, annotations and load balancer options.
+ADM25=(--set driver.allowDriverConfig=true --set driver.resourceAdmission.enabled=true)
+try good-u1-pull-secrets '' t "${ADM25[@]}" --set driver.allowDriverConfigImagePullSecrets=true
+try bad-u1-pull-secrets-no-config 'driver.allowDriverConfigImagePullSecrets requires driver.allowDriverConfig=true' t \
+	--set driver.resourceAdmission.enabled=true --set driver.allowDriverConfigImagePullSecrets=true
+try bad-u1-pull-secrets-no-admission 'driver.allowDriverConfigImagePullSecrets requires driver.resourceAdmission.enabled=true' t \
+	--set driver.allowDriverConfig=true --set driver.resourceAdmission.enabled=false \
+	--set driver.allowDriverConfigImagePullSecrets=true
+try bad-u1-pull-secrets-labels 'driver.allowDriverConfigImagePullSecrets requires a driver.resourceAdmission.requiredLabels value' t \
+	"${ADM25[@]}" --set driver.allowDriverConfigImagePullSecrets=true \
+	--set-json 'driver.resourceAdmission.requiredLabels={"example.com/team":"a"}'
+try bad-u1-pull-secrets-string 'driver.allowDriverConfigImagePullSecrets must be a boolean' t \
+	"${ADM25[@]}" --set-string driver.allowDriverConfigImagePullSecrets=true
+try good-u2-service-port '' t --set gatewayService.servicePort=443
+try good-u2-service-port-ingress '' t --set gatewayService.servicePort=443 "${ING8[@]}"
+try good-u2-service-port-hook '' t --set gatewayService.servicePort=443 --set inferenceProvider.enabled=true \
+	--set inferenceProvider.type=anthropic --set inferenceProvider.credentialSecret.name=creds \
+	--set inferenceProvider.credentialSecret.key=api-key \
+	--set inferenceProvider.baseUrl=http://gateway.llm.svc.cluster.local:8080/anthropic \
+	--set inferenceProvider.modelId=claude-opus-4-7
+try good-u2-listener-80-hosts '' t --set gateway.grpcPort=80 --set gatewayService.servicePort=8443 "${ING8[@]}"
+try good-u2-lb-options '' t --set gatewayService.type=LoadBalancer "${OIDC5[@]}" \
+	--set gatewayService.loadBalancerClass=example.com/lb \
+	--set-json 'gatewayService.loadBalancerSourceRanges=["203.0.113.0/24"]' \
+	--set-json 'gatewayService.annotations={"example.com/scheme":"internal"}'
+try bad-u2-service-port-range 'gatewayService.servicePort must be an integer between 1 and 65535, or null' t \
+	--set gatewayService.servicePort=70000
+try bad-u2-service-port-text 'gatewayService.servicePort must be an integer between 1 and 65535, or null' t \
+	--set-string gatewayService.servicePort=https
+try bad-u2-service-port-metrics 'gatewayService.servicePort must differ from' t --set gatewayService.servicePort=9091
+try bad-u2-service-port-gw-health 'gatewayService.servicePort must differ from' t --set gatewayService.servicePort=9092
+try bad-u2-service-port-health 'gatewayService.servicePort must differ from' t --set gatewayService.servicePort=9090
+try bad-u2-service-port-80-hosts "cannot be combined with gatewayService.servicePort=80" t --set gatewayService.servicePort=80 "${ING8[@]}"
+try bad-u2-lb-class-clusterip 'gatewayService.loadBalancerClass requires gatewayService.type=LoadBalancer' t \
+	--set gatewayService.loadBalancerClass=example.com/lb
+try bad-u2-lb-ranges-nodeport 'gatewayService.loadBalancerSourceRanges requires gatewayService.type=LoadBalancer' t \
+	--set gatewayService.type=NodePort "${OIDC5[@]}" --set-json 'gatewayService.loadBalancerSourceRanges=["203.0.113.0/24"]'
+try bad-u2-lb-ranges-string 'gatewayService.loadBalancerSourceRanges must be a list' t \
+	--set gatewayService.type=LoadBalancer "${OIDC5[@]}" --set gatewayService.loadBalancerSourceRanges=203.0.113.0/24
+try bad-u2-annotations-string 'gatewayService.annotations must be a map' t --set gatewayService.annotations=internal
 uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 python - "$WORK" "$CHART" <<'PY'
 import pathlib, sys, tomllib
 import yaml
@@ -1469,6 +1510,66 @@ for case, want in (("good-p1-defaults", "grpc"), ("good-t2-app-protocol", "kuber
     port = grpc_port(case)
     if port is None or port.get("appProtocol") != want:
         failures.append(f"{case}: gateway Service grpc port is {port!r}, want appProtocol {want!r}")
+
+# 25. The image-pull-secret opt-in reaches the driver env and the Role only when set.
+def role_rules(case):
+    return [r for d in docs(case) if d.get("kind") == "Role" and d["metadata"]["name"] == "t-openshell-driver-kyma"
+            for r in d.get("rules", [])]
+def secret_verbs(case):
+    return sorted(v for r in role_rules(case) if "secrets" in r.get("resources", []) for v in r["verbs"])
+if env_of(driver_container("good-u1-pull-secrets")).get("OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS", {}).get("value") != "true":
+    failures.append("good-u1-pull-secrets: OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS is not true")
+if "get" not in secret_verbs("good-u1-pull-secrets"):
+    failures.append(f"good-u1-pull-secrets: the Role's Secret verbs are {secret_verbs('good-u1-pull-secrets')}, want get among them")
+if "OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS" in env_of(driver_container("good-p1-defaults")):
+    failures.append("good-p1-defaults: OPENSHELL_ALLOW_DRIVER_CONFIG_IMAGE_PULL_SECRETS rendered by default")
+if "get" in secret_verbs("good-p1-defaults"):
+    failures.append("good-p1-defaults: the Role may get Secrets by default")
+
+# The Service's own port (upstream v0.1.14's service.servicePort): the Service, the endpoint
+# sandboxes dial, the ingress route and the provider hook follow it; the listener does not.
+def service(case, name="t-openshell-driver-kyma"):
+    return next((d for d in docs(case) if d.get("kind") == "Service" and d["metadata"]["name"] == name), None)
+def container_port(case):
+    return next((p["containerPort"] for p in gateway_container(case).get("ports", []) if p["name"] == "grpc"), None)
+for case, want in (("good-p1-defaults", 8080), ("good-u2-service-port", 443)):
+    port = grpc_port(case)
+    if port is None or port["port"] != want or port["targetPort"] != "grpc":
+        failures.append(f"{case}: gateway Service grpc port is {port!r}, want port {want} to targetPort grpc")
+    endpoint = env_of(driver_container(case)).get("OPENSHELL_GRPC_ENDPOINT", {}).get("value", "")
+    if not endpoint.endswith(f".svc.cluster.local:{want}"):
+        failures.append(f"{case}: OPENSHELL_GRPC_ENDPOINT is {endpoint!r}, want port {want}")
+    if container_port(case) != 8080:
+        failures.append(f"{case}: the gateway container's grpc port is {container_port(case)}, want the listener's 8080")
+got = [r["destination"]["port"]["number"] for d in docs("good-u2-service-port-ingress")
+       if d.get("kind") == "VirtualService" and not d["metadata"]["name"].endswith("-sandbox-services")
+       for h in d["spec"]["http"] for r in h["route"]]
+if got != [443]:
+    failures.append(f"good-u2-service-port-ingress: the gRPC VirtualService routes to port {got}, want [443]")
+hook_urls = [e["value"] for d in docs("good-u2-service-port-hook") if d.get("kind") == "Job"
+             for c in d["spec"]["template"]["spec"]["containers"] for e in c.get("env", []) if e["name"] == "GATEWAY_URL"]
+if not hook_urls or not all(u.endswith(":443") for u in hook_urls):
+    failures.append(f"good-u2-service-port-hook: the provider hook's GATEWAY_URL is {hook_urls}, want port 443")
+if container_port("good-u2-listener-80-hosts") != 80 or (grpc_port("good-u2-listener-80-hosts") or {}).get("port") != 8443:
+    failures.append("good-u2-listener-80-hosts: want the listener on 80 behind Service port 8443")
+
+# Annotations and the load balancer options go on the gateway's Service, never on -internal.
+svc, internal = service("good-u2-lb-options"), service("good-u2-lb-options", "t-openshell-driver-kyma-internal")
+if svc is None or internal is None:
+    failures.append("good-u2-lb-options: want the gateway Service and its -internal Service")
+else:
+    got = (svc["metadata"].get("annotations"), svc["spec"].get("loadBalancerClass"), svc["spec"].get("loadBalancerSourceRanges"))
+    if got != ({"example.com/scheme": "internal"}, "example.com/lb", ["203.0.113.0/24"]):
+        failures.append(f"good-u2-lb-options: Service annotations, class and source ranges are {got}")
+    if "annotations" in internal["metadata"] or "loadBalancerClass" in internal["spec"] or "loadBalancerSourceRanges" in internal["spec"]:
+        failures.append("good-u2-lb-options: the -internal Service carries the public Service's options")
+svc = service("good-p1-defaults")
+if svc is None or "annotations" in svc["metadata"] or "loadBalancerClass" in svc["spec"] or "loadBalancerSourceRanges" in svc["spec"]:
+    failures.append("good-p1-defaults: the Service carries annotations or load balancer options by default")
+values = yaml.safe_load((chart / "values.yaml").read_text())
+got = {k: values["gatewayService"].get(k, "MISSING") for k in ("servicePort", "annotations", "loadBalancerClass", "loadBalancerSourceRanges")}
+if got != {"servicePort": None, "annotations": {}, "loadBalancerClass": "", "loadBalancerSourceRanges": []}:
+    failures.append(f"values.yaml: gatewayService defaults are {got}, want upstream v0.1.14's")
 
 # Upstream v0.1.11's storageClass.preflight is off unless set, as there.
 values = yaml.safe_load((chart / "values.yaml").read_text())
