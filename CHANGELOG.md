@@ -6,6 +6,37 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Gateway API routes (`grpcRoute`)**, with the values of upstream OpenShell's chart
+  (v0.1.14): the gateway can be published through the Kubernetes Gateway API instead
+  of, or next to, `gatewayIngress`. Off by default; an install that sets none of the
+  new values renders the same objects as before.
+  - `grpcRoute.gateway.listener.protocol` selects what is rendered: a GRPCRoute for
+    `HTTP` or `HTTPS`, a TLSRoute in passthrough mode for `TLS`. With passthrough the
+    client's TLS ends at the OpenShell gateway, so client certificates reach it
+    (`gateway.tls.clientCa`), which `gatewayIngress` cannot offer.
+  - `grpcRoute.gateway.create` renders a Gateway (default class `istio`, Kyma's;
+    upstream's default is `eg`), which gets a load balancer of its own; otherwise the
+    route attaches to an existing Gateway. Nothing is created in `istio-system` and
+    nothing attaches to the shared ingress gateway.
+  - `grpcRoute.backendTLSPolicy` lets an `HTTPS` (or `HTTP`) listener re-encrypt to a
+    gateway that serves TLS, verified against the chart CA. The PKI hook and the
+    cert-manager backend-CA job now write the ConfigMap `<fullname>-gateway-ca` for it
+    as they do for `gatewayIngress`.
+  - The chart refuses a route to a gateway that does not authenticate (OIDC, or client
+    certificates), a passthrough host name that is not in `serverDnsNames` (it must be
+    on the gateway's certificate), and a GRPCRoute that would send plaintext to a
+    gateway serving TLS. A chart-created Gateway does not carry the chart's selector
+    labels, because Istio copies a Gateway's labels to its proxy pods.
+  - Not mirrored: `grpcRoute.replicaRouting` (one gateway replica here) and sandbox
+    service URLs through the Gateway API (they stay on `gatewayIngress.serviceHosts`).
+  - Run on a Kyma cluster (Istio 1.31, Gateway API v1.6 CRDs): TLS passthrough with
+    client certificates, and an HTTPS listener with `backendTLSPolicy` and OIDC. See
+    "Gateway API routes" in `docs/production-deployment.md`, and "Adding a server name
+    to the gateway certificate" in `docs/upgrades.md` before enabling passthrough on
+    an existing install.
+
 ## [0.19.0] — 2026-12-29
 
 ### Changed

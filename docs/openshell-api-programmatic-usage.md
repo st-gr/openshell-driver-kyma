@@ -5,7 +5,7 @@ description: Use the OpenShell gateway API from your own code, with a verified P
 
 # Programmatic OpenShell API usage
 
-> **Written for upstream OpenShell v0.1.14 / chart 0.19.0.** The Python sample
+> **Written for upstream OpenShell v0.1.14 / chart 0.20.0.** The Python sample
 > below is verified: its requests are built from stubs generated from the
 > v0.1.8 protos (v0.1.9 through v0.1.14 only added fields and RPCs, so every
 > message it uses still reads the same on the wire), and it ran live on

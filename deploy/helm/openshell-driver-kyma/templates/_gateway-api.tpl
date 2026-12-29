@@ -25,9 +25,9 @@ namespace; an existing one is looked up in grpcRoute.gateway.namespace.
 
 {{/*
 Labels of a chart-created Gateway: the chart's, without its selector labels. A
-controller may copy a Gateway's labels to the pods it provisions (Istio's does
-unless spec.infrastructure.labels is set), and with the selector labels the
-gateway Service and the chart's NetworkPolicy would select those pods too.
+controller may copy a Gateway's labels to the pods it provisions (Istio's does),
+and with the selector labels the gateway Service and the chart's NetworkPolicy
+would select those pods too.
 */}}
 {{- define "openshell-driver-kyma.grpcRouteGatewayLabels" -}}
 {{- $labels := omit (include "openshell-driver-kyma.labels" . | fromYaml) "app.kubernetes.io/name" "app.kubernetes.io/instance" -}}

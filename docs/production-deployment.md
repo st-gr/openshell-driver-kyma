@@ -22,10 +22,12 @@ without enforcement sandbox pods can bypass OpenShell's network policy.
 | Option | Auth | Pros | Cons |
 |---|---|---|---|
 | Remote access (`gatewayIngress`) + OIDC | OIDC at the gateway + sandbox-JWT; optional source-address fence at the ingress gateway | Standard OIDC login, no port-forward, MFA from your IdP | Public attack surface; needs rights in `istio-system` |
+| Gateway API route (`grpcRoute`) | OIDC, or client certificates with TLS passthrough | A load balancer of its own, nothing on the shared ingress gateway; client certificates reach the gateway | Public attack surface; no sandbox service URLs; no source-address fence from the chart; see [Gateway API routes](#gateway-api-routes-grpcroute) |
 | SCC Service Channel + port-forward | None at gateway, OIDC at kubectl | No public exposure | All users must be on corporate VPN; see [`cloud-connector-setup.md`](cloud-connector-setup.md) |
 | Mesh-internal only | sandbox-JWT only (CLI requires `allow_unauthenticated_users`) | Simplest | Caller must be inside the cluster |
 
-The remote-access option is the focus of the rest of this doc.
+The `gatewayIngress` option is the focus of the rest of this doc; the Gateway API
+route has its own section.
 
 ## 1. Provision an OIDC client
 
@@ -544,6 +546,165 @@ openshell status
   (`provisioning_repair_window_seconds` and related) and mutation limits go in
   `gatewayConfig`.
 
+## Gateway API routes (`grpcRoute`)
+
+`grpcRoute` publishes the gateway through the Kubernetes Gateway API, with the
+values of upstream OpenShell's chart (v0.1.14). It can replace `gatewayIngress`
+or run next to it. Reasons to use it:
+
+- Users or operators authenticate with **client certificates**. With listener
+  protocol `TLS` the client's TLS ends at the OpenShell gateway, so the
+  certificate reaches it. `gatewayIngress` ends TLS at the ingress gateway and
+  cannot do that.
+- The gateway should have a **load balancer of its own** instead of a host on
+  the cluster's shared ingress gateway. Nothing is created in `istio-system`.
+- The cluster's Gateway API controller is not Istio.
+
+It needs a Gateway API controller and its CRDs. Kyma's Istio module provides
+the GatewayClass `istio`, which is the chart's default
+(`grpcRoute.gateway.className`; upstream's default is `eg`).
+
+| `grpcRoute.gateway.listener.protocol` | Rendered | The client's TLS ends at | Gateway pod | Users authenticate with |
+|---|---|---|---|---|
+| `TLS` | TLSRoute, passthrough | the OpenShell gateway | `gateway.tls.enabled: true` | OIDC, or client certificates (`gateway.tls.clientCa.enabled`) |
+| `HTTPS` | GRPCRoute | the Gateway, with `listener.tls.certificateRefs` | plaintext, or TLS with `grpcRoute.backendTLSPolicy.enabled` | OIDC |
+| `HTTP` (default) | GRPCRoute | nowhere: the listener is plaintext | as for `HTTPS` | OIDC |
+
+Use `HTTP` only behind something that terminates TLS: tokens cross that listener
+unencrypted.
+
+TLS passthrough with client certificates:
+
+```yaml
+gateway:
+  tls:
+    enabled: true
+    clientCa:
+      enabled: true
+  sandboxJwt:
+    serverDnsNames: [openshell.example.org]
+grpcRoute:
+  enabled: true
+  hostnames: [openshell.example.org]
+  gateway:
+    create: true
+    listener:
+      port: 443
+      protocol: TLS
+```
+
+An HTTPS listener that re-encrypts to a gateway serving TLS, with OIDC:
+
+```yaml
+gateway:
+  tls:
+    enabled: true
+  oidc:
+    issuer: https://<idp>/realms/<realm>
+    audience: openshell-cli
+grpcRoute:
+  enabled: true
+  hostnames: [openshell.example.org]
+  gateway:
+    create: true
+    listener:
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs:
+          - name: openshell-listener-tls   # kubernetes.io/tls Secret in the release namespace
+  backendTLSPolicy:
+    enabled: true
+```
+
+With `backendTLSPolicy.enabled` the Gateway verifies the gateway pod against
+the chart CA in the ConfigMap `<fullname>-gateway-ca`, the one `gatewayIngress`
+uses, which the PKI hook (with `gateway.certManager`, the backend-CA job) writes
+on install and upgrade.
+
+### What the chart creates, and what it does not
+
+- `grpcRoute.gateway.create: true` renders a Gateway in the release namespace.
+  With class `istio`, Istio then runs a proxy Deployment and a `LoadBalancer`
+  Service named `<gateway name>-istio` there, with an address of its own
+  (public, unless your platform says otherwise). With `create: false` the route
+  attaches to an existing Gateway: set `gateway.name`, `gateway.namespace` and,
+  for one listener, `gateway.sectionName`.
+- No DNS record and no listener certificate. Point the host name at the
+  Gateway's address (`kubectl get gateway`), and supply the `HTTPS` listener's
+  Secret yourself. `grpcRoute.gateway.infrastructure` is passed through to the
+  Gateway; Istio copies its annotations and labels to the Service it creates.
+- No source-address fence. `gatewayIngress.allowedCidrs` has no counterpart
+  here; the gateway authenticates every call.
+- No sandbox service URLs (`openshell service expose`). They need
+  `gatewayIngress.serviceHosts`. Both blocks can be enabled together, with
+  different host names, unless the gateway requires client certificates
+  (`gatewayIngress` refuses `gateway.tls.clientCa.enabled`).
+- Upstream's `grpcRoute.replicaRouting` is not mirrored: this chart runs one
+  gateway replica.
+
+Istio's proxy pod sets no seccomp profile, so the release namespace must not
+enforce the Pod Security level `restricted`.
+
+### What the chart refuses
+
+`helm install` refuses to render `grpcRoute.enabled`:
+
+- without `gateway.enabled` and `gatewayService.enabled`;
+- without `gateway.oidc.issuer` or an effective client CA, or with
+  `allow_unauthenticated_users = true` (the chart never publishes an
+  unauthenticated gateway);
+- with protocol `TLS` and no `gateway.tls.enabled`, no `hostnames`, or
+  `backendTLSPolicy.enabled`;
+- with protocol `TLS` and a host name that is not on the gateway's server
+  certificate (next section);
+- with protocol `HTTP` or `HTTPS` and `gateway.tls.enabled` but no
+  `backendTLSPolicy.enabled`: the Gateway would send plaintext to a TLS port
+  (upstream's chart checks this only for an `HTTPS` listener it creates);
+- with protocol `HTTPS`, `gateway.create` and no `certificateRefs`;
+- with `backendTLSPolicy.enabled` and `gateway.tls.clientCa.enabled`: a Gateway
+  has no client certificate to present.
+
+### Host names on the gateway's certificate
+
+With protocol `TLS` the client verifies the OpenShell gateway's own server
+certificate under the route's host name. Every `grpcRoute.hostnames` entry must
+therefore be listed in `gateway.sandboxJwt.serverDnsNames`, or in
+`gateway.certManager.serverDnsNames` when cert-manager or Gardener issues the
+certificates (a `*.` entry covers one label). Clients trust the chart CA, the
+`ca.crt` of the Secret `<fullname>-client-tls`, which also holds a client
+certificate signed by it.
+
+A new install gets the names at once. An install that already has its
+certificate does not: see
+[Adding a server name](./upgrades.md#adding-a-server-name-to-the-gateway-certificate).
+
+### Verify
+
+```bash
+# Programmed=True on the Gateway, Accepted=True on the route (and the policy)
+kubectl -n openshell-system get gateway,grpcroute,tlsroute,backendtlspolicy
+
+# Passthrough: the certificate is the OpenShell gateway's (issuer CN=openshell-ca)
+openssl s_client -connect <address>:443 -servername openshell.example.org </dev/null \
+  | openssl x509 -noout -subject -issuer
+
+# The gateway answers through the route: grpc-status 0. ca.crt is the chart CA for
+# passthrough, the listener certificate's CA for HTTPS; with a client CA add
+# --cert tls.crt --key tls.key.
+printf '\0\0\0\0\0' | curl -s -o /dev/null -D - --http2 --cacert ca.crt \
+  --resolve openshell.example.org:443:<address> -X POST \
+  -H 'content-type: application/grpc' -H 'te: trailers' --data-binary @- \
+  https://openshell.example.org/openshell.v1.OpenShell/Health | grep -i grpc-status
+```
+
+Both the passthrough route with client certificates and the HTTPS listener with
+`backendTLSPolicy` were run this way on a Kyma cluster (Istio 1.31, Gateway API
+v1.6 CRDs, a chart-created Gateway of class `istio`). A plaintext `HTTP`
+listener, a route attached to an existing Gateway, the cert-manager backend-CA
+job for the policy and other Gateway API controllers render as upstream's chart
+renders them and were not run.
+
 ## Reaching a service inside a sandbox
 
 Nothing in this chart routes traffic to a sandbox pod, and nothing can:
@@ -668,11 +829,9 @@ sandboxes never send telemetry.
   `sandbox_node_selector` and experimental `trusted_sidecar`). Both are settings
   of the driver built into the gateway (`openshell.drivers.kubernetes` in its
   TOML); upstream's standalone driver takes neither, and so does this one.
-- **No Gateway API routes.** Upstream's chart publishes the gateway with a
-  GRPCRoute, or since v0.1.14 a TLSRoute that passes TLS through to the gateway.
-  This chart publishes it through Istio (`gatewayIngress`), which ends the
-  client's TLS at the ingress gateway; see "mTLS operators" below for what that
-  means for client certificates.
+- **Gateway API routes** (`grpcRoute`) publish the gateway only: no sandbox
+  service URLs (upstream routes those through its Envoy proxy, which this chart
+  does not have) and no `replicaRouting` (one gateway replica).
 - **No Istio sidecars in sandbox workloads.** Upstream refuses a workload pod
   that receives a projected ServiceAccount token, which a sidecar brings, so
   sandbox workloads always carry `sidecar.istio.io/inject: "false"`
@@ -684,8 +843,10 @@ sandboxes never send telemetry.
   them. A certificate with `OU=operator` under the client CA then administers
   every workspace and may read provider credentials, so restrict who can issue
   certificates under that CA. Operators connect directly to the gateway
-  (in-cluster or `kubectl port-forward`): `gatewayIngress` opens its own TLS
-  connection to the gateway and cannot carry an operator certificate.
+  (in-cluster or `kubectl port-forward`) or through a
+  [Gateway API route](#gateway-api-routes-grpcroute) in TLS passthrough:
+  `gatewayIngress` opens its own TLS connection to the gateway and cannot carry
+  an operator certificate.
 - **Managed mode**: the gateway id (default: the release fullname) must be at
   most 33 characters; a longer release name must set
   `gateway.sandboxJwt.gatewayId`.

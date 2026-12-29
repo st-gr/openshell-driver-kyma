@@ -43,3 +43,20 @@ kubectl -n openshell-system delete secret \
 
 Sandboxes from before the upgrade must be recreated: their pods carry the
 plaintext gateway endpoint and no certificate to verify the gateway with.
+
+## Adding a server name to the gateway certificate
+
+A new name in `gateway.sandboxJwt.serverDnsNames` (for example the host of a
+[Gateway API route](./production-deployment.md#gateway-api-routes-grpcroute) in
+TLS passthrough) reaches the certificate only when the certificate is issued
+again.
+
+- **PKI hook** (the default): it never replaces an existing certificate. Delete
+  the three PKI Secrets as above before the upgrade. The upgrade then creates a
+  new CA with them, so every client that trusts the old CA needs the new
+  `ca.crt`, and sandboxes created before may have to be recreated to pick up the
+  new client certificate.
+- **cert-manager or Gardener** (`gateway.certManager`): add the name to
+  `gateway.certManager.serverDnsNames` and upgrade. Both issue a changed
+  Certificate again, under the same CA, and the gateway pod restarts with the
+  upgrade.

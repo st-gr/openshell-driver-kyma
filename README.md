@@ -40,7 +40,7 @@ The documentation site is at **[st-gr.github.io/openshell-driver-kyma](https://s
 
 The pages are the Markdown files in [`docs/`](docs/), readable here on GitHub too.
 
-**Version 0.19.0** (upstream OpenShell v0.1.14). Upgrade notes for every
+**Version 0.20.0** (upstream OpenShell v0.1.14). Upgrade notes for every
 release are in the [CHANGELOG](CHANGELOG.md).
 
 ## Development
