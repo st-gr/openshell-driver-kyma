@@ -6,6 +6,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-29
+
 ### Added
 
 - **Gateway API routes (`grpcRoute`)**, with the values of upstream OpenShell's chart
